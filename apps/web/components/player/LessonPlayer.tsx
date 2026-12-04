@@ -370,8 +370,8 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     }
     if (!e.transport) {
       const tracks = [];
-      if (beatRef.current && lesson.hasBeat) tracks.push({ media: beatRef.current, lead: 0 });
-      if (vocalRef.current && lesson.hasVocal) tracks.push({ media: vocalRef.current, lead: 0 });
+      if (beatRef.current && lesson.hasBeat) tracks.push({ media: beatRef.current, lead: Math.max(0, lesson.offsets?.beat ?? 0) });
+      if (vocalRef.current && lesson.hasVocal) tracks.push({ media: vocalRef.current, lead: Math.max(0, lesson.offsets?.demo ?? 0) });
       e.transport = new Transport(e.ctx, e.tl, {
         instrument: e.piano,
         beats: beatTicks(e.score, e.tl),

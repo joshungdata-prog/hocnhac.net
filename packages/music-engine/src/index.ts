@@ -21,3 +21,8 @@ export {
   type BrassPreset, type BrassProfile, type BrassPartConfig, type BrassPartInfo, type BrassStep, type FingeringKind, type GateResult,
 } from "./brass";
 export { VOICE_RANGES, voiceGender, readNoteOf, voiceDescriptor, octavePlan, voiceArticulation, type ReadNote, type VoiceDescriptor, type VoiceGender, type VoiceSpeed, type VoiceWord } from "./read-music";
+export {
+  parseBandScore, blankBandScore, buildBars, generateBand, parseProgression, parseChordSymbol, chordLabel, defaultProgression, flatPreferred, partKind, sectionPresets,
+  drumPattern, bassPattern, detectOnset, encodeWav, SECTIONS, KIND_IV, SHARP_NAMES, FLAT_NAMES,
+  type BandScore, type BandPart, type BandMeasure, type BandNote, type Bar, type Section, type SectionType, type BandConfig, type BandEvents, type BandStyle, type CompMode, type Chord, type PartKind,
+} from "./band";

@@ -35,6 +35,8 @@ export interface LessonForPlayer {
   hasBeat: boolean;
   hasVocal: boolean;
   showMeasureNumbers: boolean;
+  /** Giây trong file beat/vocal tại đầu ô 1 (Căn Beat/Vocal), ≥ 0 như Piano bản cũ. */
+  offsets?: { beat: number; demo: number };
 }
 
 function clampTempo(v: unknown, fallback: number) {

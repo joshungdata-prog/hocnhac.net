@@ -10,15 +10,18 @@ import Whiteboard from "@/components/lesson/Whiteboard";
 import SolfegeTrainer from "@/components/lesson/solfege/SolfegeTrainer";
 import DrumStudio from "@/components/lesson/drum/DrumStudio";
 import BrassStudio, { type BrassConfig } from "@/components/lesson/brass/BrassStudio";
+import BandStudio from "@/components/lesson/band/BandStudio";
+import { lessonOffsets } from "@/lib/audio-offsets";
 
 /** Module đã chạy trên web mới. Module lớn còn lại hiện thẻ "đang chuyển". */
-const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege", "drum", "brass"]);
+const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege", "drum", "brass", "band"]);
 const SUB: Record<string, string> = {
   video: "Video, bản nhạc và hướng dẫn của giáo viên",
   lesson: "Bản nhạc tương tác: nghe, xem bi chạy, luyện theo tempo",
   note: "Ghi chú của bài học",
   whiteboard: "Viết, vẽ, ký hiệu ngay trên bảng (chỉ trên máy này)",
   drum: "Bộ trống tương tác: nghe mẫu theo bản trống, rồi tự đánh và được chấm điểm",
+  band: "Tổng phổ band, đệm hát và backing track: đổi tempo, tông, cấu trúc bài và xuất file WAV",
   brass: "Chọn bè kèn của bạn, xem thế bấm theo từng nốt, nghe hòa tấu và luyện thổi đúng cao độ",
   solfege: "Hát đúng tên nốt để tiến tới: dùng micro hoặc phím ảo, chọn kiểu luyện bạn thích",
 };
@@ -46,7 +49,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const lg = res.row.legacy as LegacyLesson;
   const local = (p?: string) => !!p && !/^(library:|[a-z][a-z0-9+.-]*:|\/\/)/i.test(String(p).trim());
   const has = (role: string, p?: string) => objs.has(role) || local(p);
-  Object.assign(lesson, { hasXml: has("score", lg.xml), hasBeat: has("beat", lg.backing), hasVocal: has("vocal", lg.sample) });
+  const offsets = await lessonOffsets(id).catch(() => null);
+  Object.assign(lesson, { hasXml: has("score", lg.xml), hasBeat: has("beat", lg.backing), hasVocal: has("vocal", lg.sample), offsets: offsets ?? undefined });
 
   const media = (kind: string) => `/api/bai-hoc/${encodeURIComponent(id)}/media/${kind}`;
   const pdfSrc = has("pdf", lg.pdf) ? `${media("pdf")}${res.role === "student" ? "#toolbar=0&navpanes=0" : ""}` : drivePreview(String(lg.pdf ?? ""));
@@ -63,6 +67,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const solfegeConfig = moduleClientConfig(id, "solfege", lg.modules, objs);
   const drumConfig = moduleClientConfig(id, "drum", lg.modules, objs);
   const brassConfig = moduleClientConfig(id, "brass", lg.modules, objs) as BrassConfig;
+  const bandConfig = moduleClientConfig(id, "band", lg.modules, objs);
+  const num = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
 
   return (
     <main className="wide lesson-page">
@@ -104,6 +110,14 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           {m.key === "solfege" && <SolfegeTrainer config={solfegeConfig} />}
           {m.key === "drum" && <DrumStudio config={drumConfig} lessonTempo={lesson.tempo} />}
           {m.key === "brass" && <BrassStudio config={brassConfig} lessonTempo={lesson.tempo} />}
+          {m.key === "band" && (
+            <BandStudio lessonId={id} title={lesson.title} tempo={Number(lg.tempo) || 0} offsets={offsets}
+              xmlUrl={lesson.hasXml ? media("xml") : null}
+              beatUrl={String(bandConfig.beat || "") || (lesson.hasBeat ? media("beat") : null)}
+              vocalUrl={String(bandConfig.vocal || "") || (lesson.hasVocal ? media("vocal") : null)}
+              moduleOffsets={{ beat: num(bandConfig.beat_offset), vocal: num(bandConfig.vocal_offset) }}
+              staff={res.role === "admin" || res.role === "teacher"} />
+          )}
         </section>
       ))}
       {ready.length === 0 && <p className="muted">Bài này chưa bật phần nào chạy được trên web mới.</p>}

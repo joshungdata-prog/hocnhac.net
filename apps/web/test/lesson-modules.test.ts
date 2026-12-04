@@ -155,3 +155,16 @@ describe("cấu hình bè Học kèn trong trang soạn bài", () => {
     expect(brassEditOf(mods).parts.P1.instrument).toBe("baritone_tc");
   });
 });
+
+describe("Band Studio: file beat/vocal riêng", () => {
+  it("chỉ nhận file âm thanh trong uploads/, đưa xuống qua đường dẫn được bảo vệ", () => {
+    const content = { beat: "uploads/a/beat.mp3", vocal: "uploads/a/v.wav", beat_offset: 1.5 };
+    expect(moduleFileValue(content, "band", "vocal")).toBe("uploads/a/v.wav");
+    expect(moduleFileValue({ vocal: "uploads/a/x.php" }, "band", "vocal")).toBeNull();
+    expect(moduleFileValue({ vocal: "../etc/passwd.mp3" }, "band", "vocal")).toBeNull();
+    const out = JSON.parse(clientModuleConfig("lesson_1", "band", content));
+    expect(out.beat).toBe("/api/bai-hoc/lesson_1/mo-dun/band/beat/beat.mp3");
+    expect(out.vocal).toBe("/api/bai-hoc/lesson_1/mo-dun/band/vocal/v.wav");
+    expect(out.beat_offset).toBe(1.5);
+  });
+});

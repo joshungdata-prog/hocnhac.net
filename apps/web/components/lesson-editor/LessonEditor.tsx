@@ -8,7 +8,7 @@ import type { BrassEdit } from "@/lib/lesson-modules";
 import AssetPicker, { type PickedAsset } from "./AssetPicker";
 import BrassPartsEditor from "./BrassPartsEditor";
 
-type FileField = "xml" | "backing" | "sample" | "pdf" | "solfegeXml" | "drumXml" | "drumBeat" | "brassXml" | "brassBeat";
+type FileField = "xml" | "backing" | "sample" | "pdf" | "solfegeXml" | "drumXml" | "drumBeat" | "brassXml" | "brassBeat" | "bandBeat" | "bandVocal";
 const FIELDS: { key: FileField; label: string; kind: string; exts: readonly string[] | null; module: string; hint: string }[] = [
   { key: "xml", label: "Bản nhạc tương tác (MusicXML)", kind: "score", exts: ["xml", "musicxml", "mxl"], module: "lesson", hint: "Trình phát đọc file này để hiện bản nhạc và chạy bi." },
   { key: "backing", label: "Beat (nhạc đệm)", kind: "audio", exts: null, module: "lesson", hint: "Phát cùng bản nhạc, theo tempo của bài." },
@@ -19,6 +19,8 @@ const FIELDS: { key: FileField; label: string; kind: string; exts: readonly stri
   { key: "drumBeat", label: "Nhạc beat cho Học trống", kind: "audio", exts: null, module: "drum", hint: "Beat không có tiếng trống, phát cùng bản trống theo tempo." },
   { key: "brassXml", label: "Tổng phổ Học kèn (MusicXML)", kind: "score", exts: ["xml", "musicxml", "mxl"], module: "brass", hint: "Tổng phổ nhiều bè kèn. Mỗi bè tự nhận tiếng kèn và bảng thế bấm theo tên bè." },
   { key: "brassBeat", label: "Nhạc beat cho Học kèn", kind: "audio", exts: null, module: "brass", hint: "Beat nền phát cùng tổng phổ theo tempo." },
+  { key: "bandBeat", label: "Beat riêng cho Band Studio", kind: "audio", exts: null, module: "band", hint: "Không chọn thì Band Studio dùng Beat của bài." },
+  { key: "bandVocal", label: "Vocal riêng cho Band Studio", kind: "audio", exts: null, module: "band", hint: "Không chọn thì Band Studio dùng Vocal của bài." },
 ];
 
 interface Course { id: string; name: string }
@@ -44,7 +46,7 @@ const BLANK: Lesson = {
   id: "", title: "", lessonCode: "", level: "", accessType: "private", price: 0, approvalStatus: "", commercialStatus: "", guestPreview: false,
   previewStart: 1, previewEnd: 8, showHome: false, excerpt: "", content: "", video: "", tempo: 60, showMeasureNumbers: false, accuracy: 90,
   catalogAuthor: "", catalogSinger: "", lessonNo: 1, primaryCourseId: "", order: 1, courseIds: [], files: {}, allowedModules: null,
-  legacyFiles: { xml: "", backing: "", sample: "", pdf: "", solfegeXml: "", drumXml: "", drumBeat: "", brassXml: "", brassBeat: "" }, modules: [],
+  legacyFiles: { xml: "", backing: "", sample: "", pdf: "", solfegeXml: "", drumXml: "", drumBeat: "", brassXml: "", brassBeat: "", bandBeat: "", bandVocal: "" }, modules: [],
   autoPiano: { enabled: false, style: "mixed", level: "basic", melody: "separate", left: "root", form: "vocal" },
   brass: { intro: "", parts: {} },
 };

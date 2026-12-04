@@ -311,20 +311,32 @@ function classroom_courses_for_user($u){
 function can_edit_course($u,$course){return $u['role']==='admin'||($u['role']==='teacher'&&$course['owner_id']===$u['id']);}
 function course_by_id($id){foreach(json_read('courses.json') as $c)if($c['id']===$id)return $c;return null;}
 function lesson_by_id($id){foreach(json_read('lessons.json') as $l)if($l['id']===$id)return $l;return null;}
+// Bảo mật V10.14F-S1: không còn mật khẩu admin mặc định viết cứng trong code.
+// Khi cần tạo/khôi phục admin, sinh mật khẩu ngẫu nhiên và ghi vào data/ (thư mục đã chặn truy cập web bằng .htaccess).
+// Chủ web mở file qua hPanel > File Manager, đăng nhập, đổi mật khẩu rồi XÓA file.
+function tnm_admin_bootstrap_password(){
+ $pass=rtrim(strtr(base64_encode(random_bytes(12)),'+/','-_'),'=');
+ if(!is_dir(DATA_DIR))@mkdir(DATA_DIR,0755,true);
+ $file=DATA_DIR.'/ADMIN-MAT-KHAU-TAM-'.date('Ymd-His').'.txt';
+ @file_put_contents($file,"Tai khoan: admin\nMat khau tam: ".$pass."\nTao luc: ".date('c')."\nHay dang nhap, doi mat khau ngay, roi XOA file nay.\n",LOCK_EX);
+ @chmod($file,0600);
+ error_log('[hocnhac] Da tao mat khau admin tam thoi trong data/ (xem file ADMIN-MAT-KHAU-TAM-*.txt).');
+ return $pass;
+}
 function ensure_admin(){
  $users=json_read('users.json');$found=-1;
  // V3: chỉ bảo đảm luôn tồn tại một tài khoản Admin hợp lệ; không tự reset mật khẩu đang dùng.
  foreach($users as $i=>$u)if((string)($u['id']??'')==='usr_admin'){$found=$i;break;}
  if($found<0)foreach($users as $i=>$u)if(strtolower(trim((string)($u['username']??'')))==='admin'){$found=$i;break;}
  if($found<0)foreach($users as $i=>$u)if(($u['role']??'')==='admin'){$found=$i;break;}
- if($found<0){$users[]=['id'=>'usr_admin','username'=>'admin','email'=>'','name'=>'Quản trị viên','password'=>password_hash('ChangeMe123!',PASSWORD_DEFAULT),'role'=>'admin','active'=>true,'created_at'=>date('c')];json_write('users.json',$users);return;}
+ if($found<0){$users[]=['id'=>'usr_admin','username'=>'admin','email'=>'','name'=>'Quản trị viên','password'=>password_hash(tnm_admin_bootstrap_password(),PASSWORD_DEFAULT),'role'=>'admin','active'=>true,'created_at'=>date('c')];json_write('users.json',$users);return;}
  $changed=false;$u=$users[$found];
  if(($u['role']??'')!=='admin'){$u['role']='admin';$changed=true;}
  if(trim((string)($u['username']??''))===''){$u['username']='admin';$changed=true;}
  if(!array_key_exists('active',$u)||!user_is_active($u)){$u['active']=true;$changed=true;}
  $stored=(string)($u['password']??'');
  if($stored!==''&&password_get_info($stored)['algo']===0){$u['password']=password_hash($stored,PASSWORD_DEFAULT);$changed=true;}
- if($stored===''){$u['password']=password_hash('ChangeMe123!',PASSWORD_DEFAULT);$changed=true;}
+ if($stored===''){$u['password']=password_hash(tnm_admin_bootstrap_password(),PASSWORD_DEFAULT);$changed=true;}
  if($changed){$users[$found]=$u;json_write('users.json',$users);}
 }
 tnm_migrate_legacy_domain_once();

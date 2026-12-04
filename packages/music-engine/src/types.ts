@@ -129,6 +129,15 @@ export interface CursorStep {
   noteIds: number[];
   /** Nốt giai điệu (cho viên bi), null khi bè được chọn đang nghỉ. */
   melodyNoteId: number | null;
+  /** Nốt đang vang của từng làn (cùng thứ tự với timeline.lanes), null khi làn đó nghỉ. */
+  laneNoteIds: (number | null)[];
+}
+
+/** Một làn cho viên bi: một bè (voice) trên một khuông của một phần. */
+export interface Lane {
+  part: number;
+  staff: number;
+  voice: string;
 }
 
 export interface TempoSegment {
@@ -142,6 +151,8 @@ export interface Timeline {
   occurrences: MeasureOccurrence[];
   notes: PlayNote[];
   steps: CursorStep[];
+  /** Các làn có nốt, theo thứ tự phần → khuông → bè. Mỗi làn có một viên bi riêng. */
+  lanes: Lane[];
   tempo: TempoSegment[];
   durationTicks: number;
 }

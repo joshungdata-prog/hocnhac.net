@@ -59,10 +59,11 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const scoreRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
-  const ballRef = useRef<HTMLDivElement>(null);
+  /** Lớp chứa các viên bi (mỗi làn bè/khuông một viên). */
+  const ballsRef = useRef<HTMLDivElement>(null);
   const trailRef = useRef<HTMLCanvasElement>(null);
   /** Các vị trí gần đây của viên bi (tọa độ bản nhạc) để vẽ vệt sáng. */
-  const trail = useRef<{ x: number; y: number; t: number }[]>([]);
+  const trails = useRef<{ x: number; y: number; t: number }[][]>([]);
   const beatRef = useRef<HTMLAudioElement>(null);
   const vocalRef = useRef<HTMLAudioElement>(null);
   const eng = useRef<Engine | null>(null);
@@ -218,19 +219,24 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
    * Vệt sáng sau viên bi: lưu các vị trí trong ~0,45 giây gần nhất và vẽ thành đuôi sao chổi mờ dần
    * trên một canvas bằng đúng khung nhìn (không phải cả bản nhạc, để nhẹ trên điện thoại).
    */
-  const drawTrail = useCallback((ball: { x: number; y: number; resting: boolean } | null) => {
+  const drawTrail = useCallback((balls: ({ x: number; y: number; resting: boolean } | null)[]) => {
     const cv = trailRef.current;
     const wrap = wrapRef.current;
     if (!cv || !wrap) return;
     const now = performance.now();
-    const pts = trail.current;
-    if (ball && !ball.resting) {
-      const lastPt = pts.at(-1);
-      // Sang dòng mới hoặc tua: bắt đầu vệt mới.
-      if (lastPt && (Math.abs(ball.y - lastPt.y) > 60 || ball.x < lastPt.x - 4)) pts.length = 0;
-      pts.push({ x: ball.x, y: ball.y, t: now });
-    } else if (!ball) pts.length = 0;
-    while (pts.length && now - pts[0].t > 450) pts.shift();
+    const all = trails.current;
+    all.length = Math.max(all.length, balls.length);
+    for (let lane = 0; lane < all.length; lane++) {
+      const pts = (all[lane] ??= []);
+      const ball = balls[lane];
+      if (ball && !ball.resting) {
+        const lastPt = pts.at(-1);
+        // Sang dòng mới hoặc tua: bắt đầu vệt mới.
+        if (lastPt && (Math.abs(ball.y - lastPt.y) > 60 || ball.x < lastPt.x - 4)) pts.length = 0;
+        pts.push({ x: ball.x, y: ball.y, t: now });
+      } else if (!ball) pts.length = 0;
+      while (pts.length && now - pts[0].t > 450) pts.shift();
+    }
 
     const dpr = window.devicePixelRatio || 1;
     const w = wrap.clientWidth;
@@ -246,19 +252,18 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    if (pts.length < 2) return;
     // Cùng độ lệch với viên bi (vẽ phía trên đầu nốt).
     const ox = 6 - wrap.scrollLeft;
     const oy = -17 - wrap.scrollTop;
     g.lineCap = "round";
-    g.shadowColor = "rgba(18,181,176,.8)";
+    g.shadowColor = "rgba(255,140,26,.85)";
     g.shadowBlur = 10;
-    for (let i = 1; i < pts.length; i++) {
+    for (const pts of all) for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1];
       const b = pts[i];
       if (a.x === b.x && a.y === b.y) continue;
       const k = 1 - (now - b.t) / 450;
-      g.strokeStyle = `rgba(95,227,220,${(0.75 * k).toFixed(3)})`;
+      g.strokeStyle = `rgba(255,178,74,${(0.75 * k).toFixed(3)})`;
       g.lineWidth = 2 + 7 * k;
       g.beginPath();
       g.moveTo(a.x + ox, a.y + oy);
@@ -281,20 +286,31 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         cur.style.height = `${ph.cursor.bottom - ph.cursor.top + 16}px`;
       } else cur.style.display = "none";
     }
-    const ball = ballRef.current;
-    if (ball) {
-      if (ph.ball && o.ball) {
-        ball.style.display = "block";
-        ball.style.transform = `translate3d(${ph.ball.x + 6}px, ${ph.ball.y - 17}px, 0)`;
-        ball.classList.toggle("resting", ph.ball.resting);
-        if (!o.calm && ph.ball.noteId !== e.last?.ball?.noteId && !ph.ball.resting) {
-          ball.classList.remove("hit");
-          void ball.offsetWidth;
-          ball.classList.add("hit");
+    const layer = ballsRef.current;
+    if (layer) {
+      while (layer.childElementCount < ph.balls.length) {
+        const d = document.createElement("div");
+        d.className = "glow-ball";
+        layer.appendChild(d);
+      }
+      ph.balls.forEach((b, lane) => {
+        const el = layer.children[lane] as HTMLDivElement;
+        if (!b || !o.ball) {
+          el.style.display = "none";
+          return;
         }
-      } else ball.style.display = "none";
+        el.style.display = "block";
+        el.style.transform = `translate3d(${b.x + 6}px, ${b.y - 17}px, 0)`;
+        el.classList.toggle("resting", b.resting);
+        if (!o.calm && !b.resting && b.noteId !== e.last?.balls[lane]?.noteId) {
+          el.classList.remove("hit");
+          void el.offsetWidth;
+          el.classList.add("hit");
+        }
+      });
+      for (let k = ph.balls.length; k < layer.childElementCount; k++) (layer.children[k] as HTMLDivElement).style.display = "none";
     }
-    drawTrail(ph.ball && o.ball && !o.calm && e.transport?.state === "playing" ? ph.ball : null);
+    drawTrail(o.ball && !o.calm && e.transport?.state === "playing" ? ph.balls : []);
     // Tự cuộn khi vạch gần mép dưới/trên vùng nhìn.
     const wrap = wrapRef.current;
     if (wrap && ph.cursor && (force || e.transport?.state === "playing")) {
@@ -522,7 +538,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         <div className="score" ref={scoreRef} onClick={onScoreClick} />
         <div className="playhead" ref={cursorRef} aria-hidden="true" />
         <canvas className="ball-trail" ref={trailRef} aria-hidden="true" />
-        <div className={`glow-ball${opt.calm ? " calm" : ""}`} ref={ballRef} aria-hidden="true" />
+        <div className={`balls${opt.calm ? " calm" : ""}`} ref={ballsRef} aria-hidden="true" />
       </div>
 
       {lesson.hasBeat && <audio ref={beatRef} src={mediaUrl(lesson.id, "beat")} preload="auto" />}

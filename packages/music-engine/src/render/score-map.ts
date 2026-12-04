@@ -119,7 +119,17 @@ export interface PlayheadState {
    * Viên bi: vị trí nốt giai điệu đang vang; resting = bè giai điệu đang nghỉ.
    * hop = tiến độ cú nảy sang nốt kế tiếp (0 = đang đứng trên nốt).
    */
-  ball: { x: number; y: number; resting: boolean; noteId: number | null; hop: number } | null;
+  ball: Ball | null;
+  /** Một viên bi cho mỗi làn (bè trên khuông), cùng thứ tự với timeline.lanes; null = làn đó không hiện. */
+  balls: (Ball | null)[];
+}
+
+export interface Ball {
+  x: number;
+  y: number;
+  resting: boolean;
+  noteId: number | null;
+  hop: number;
 }
 
 export interface PlayheadOptions {
@@ -135,10 +145,10 @@ export function playheadAt(
   score: Score, tl: Timeline, layout: ScoreLayout, tick: number, last?: PlayheadState, opts: PlayheadOptions = {},
 ): PlayheadState {
   const i = stepIndexAt(tl, tick);
-  if (i < 0) return { stepIndex: -1, cursor: null, ball: null };
+  if (i < 0) return { stepIndex: -1, cursor: null, ball: null, balls: tl.lanes.map(() => null) };
   const st = tl.steps[i];
   const mi = layout.measures[st.measure];
-  if (!mi) return { stepIndex: i, cursor: null, ball: last?.ball ?? null };
+  if (!mi) return { stepIndex: i, cursor: null, ball: last?.ball ?? null, balls: last?.balls ?? tl.lanes.map(() => null) };
   const sys = layout.systems[mi.system];
   const x0 = layout.stepX[i];
   const next = tl.steps[i + 1];
@@ -161,10 +171,29 @@ export function playheadAt(
   if (st.melodyNoteId !== null) {
     const p = layout.notes.get(st.melodyNoteId);
     if (p) ball = { x: p.x, y: p.y, resting: false, noteId: st.melodyNoteId, hop: 0 };
-    if (ball && opts.hop) ball = hopBall(tl, layout, i, tick, ball, mi.system);
+    if (ball && opts.hop) ball = hopBall(tl, layout, i, tick, ball, mi.system, (s) => s.melodyNoteId);
   }
   if (!ball && last?.ball) ball = { ...last.ball, resting: true, hop: 0 };
-  return { stepIndex: i, cursor, ball };
+
+  const balls = tl.lanes.map((_, lane): Ball | null => {
+    const idOf = (s: CursorStep) => s.laneNoteIds[lane] ?? null;
+    const id = idOf(st);
+    if (id !== null) {
+      const p = layout.notes.get(id);
+      if (!p) return null;
+      const b: Ball = { x: p.x, y: p.y, resting: false, noteId: id, hop: 0 };
+      return opts.hop ? hopBall(tl, layout, i, tick, b, mi.system, idOf) : b;
+    }
+    // Làn đang nghỉ: viên bi mờ đứng ở nốt vừa vang nếu còn trong cùng ô nhịp, không thì ẩn.
+    for (let k = i - 1; k >= 0 && k > i - 64 && tl.steps[k].occurrenceId === st.occurrenceId; k--) {
+      const prev = idOf(tl.steps[k]);
+      if (prev === null) continue;
+      const p = layout.notes.get(prev);
+      return p ? { x: p.x, y: p.y, resting: true, noteId: prev, hop: 0 } : null;
+    }
+    return null;
+  });
+  return { stepIndex: i, cursor, ball, balls };
 }
 
 /**
@@ -172,19 +201,23 @@ export function playheadAt(
  * viên bi bay theo đường vòng cung tới nốt kế tiếp, chạm đúng lúc nốt đó vang.
  * Không nảy khi nốt kế tiếp là dấu lặng, ở dòng khác, hoặc sau một lần nhảy (lặp lại, coda).
  */
-function hopBall(tl: Timeline, layout: ScoreLayout, i: number, tick: number, ball: NonNullable<PlayheadState["ball"]>, system: number) {
+function hopBall(
+  tl: Timeline, layout: ScoreLayout, i: number, tick: number, ball: Ball, system: number,
+  idOf: (s: CursorStep) => number | null,
+): Ball {
   const steps = tl.steps;
-  const id = steps[i].melodyNoteId;
+  const id = idOf(steps[i]);
   let j = i + 1;
-  while (j < steps.length && j < i + 64 && steps[j].melodyNoteId === id) j++;
+  while (j < steps.length && j < i + 64 && idOf(steps[j]) === id) j++;
   const next = steps[j];
-  if (!next || next.melodyNoteId === null || next.melodyNoteId === id) return ball;
+  const nextId = next ? idOf(next) : null;
+  if (!next || nextId === null || nextId === id) return ball;
   if (layout.measures[next.measure]?.system !== system) return ball;
   for (let k = i; k < j; k++) if (!isContinuous(tl, steps[k], steps[k + 1])) return ball;
-  const to = layout.notes.get(next.melodyNoteId);
+  const to = layout.notes.get(nextId);
   if (!to || to.x < ball.x) return ball;
   let k = i;
-  while (k > 0 && steps[k - 1].melodyNoteId === id) k--;
+  while (k > 0 && idOf(steps[k - 1]) === id) k--;
   const gap = next.playTick - steps[k].playTick;
   const hopTicks = Math.min(gap * 0.45, PPQ / 2);
   const start = next.playTick - hopTicks;

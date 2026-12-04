@@ -1,0 +1,217 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { secondsToTick, tickToSeconds, type Score, type Timeline } from "@hocnhac/music-engine";
+
+/** Màu từng làn (bè trên khuông): làn đầu cam như viên bi, sau đó xanh dương, xanh lá, tím… */
+export const LANE_COLORS = ["#ff8c1a", "#3b9cff", "#22c55e", "#c084fc", "#f43f5e", "#eab308"];
+
+const KEYBOARD_W = 64;
+const BLACK = new Set([1, 3, 6, 8, 10]);
+
+export interface TimelineSource {
+  score: Score;
+  tl: Timeline;
+  /** Tick hiện tại trên trục phát. */
+  tick: () => number;
+}
+
+/**
+ * Chế độ Timeline kiểu piano roll: mỗi nốt là một thanh chạy ngang về phía vạch phát cố định,
+ * cao độ theo trục dọc, bàn phím bên trái sáng phím đang vang. Chỉ đọc đồng hồ phát, không điều khiển thời gian.
+ */
+export default function TimelineView({
+  source, pxPerSecond, calm, onSeek,
+}: {
+  source: () => TimelineSource | null;
+  pxPerSecond: number;
+  calm: boolean;
+  onSeek: (tick: number) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const opts = useRef({ pxPerSecond, calm });
+  opts.current = { pxPerSecond, calm };
+
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const cv = canvasRef.current;
+      const src = source();
+      if (!cv || !src) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = cv.clientWidth;
+      const h = cv.clientHeight;
+      if (!w || !h) return;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+      }
+      const g = cv.getContext("2d");
+      if (!g) return;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paintTimeline(g, w, h, src, opts.current.pxPerSecond, opts.current.calm);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [source]);
+
+  const onClick = (ev: React.MouseEvent<HTMLCanvasElement>) => {
+    const src = source();
+    const cv = canvasRef.current;
+    if (!src || !cv) return;
+    const r = cv.getBoundingClientRect();
+    const x = ev.clientX - r.left;
+    if (x < KEYBOARD_W) return;
+    const { x0 } = geometry(r.width);
+    const now = tickToSeconds(src.tl, src.tick(), 1);
+    const sec = now + (x - x0) / opts.current.pxPerSecond;
+    onSeek(Math.max(0, Math.min(src.tl.durationTicks, secondsToTick(src.tl, sec, 1))));
+  };
+
+  return <canvas className="timeline" ref={canvasRef} onClick={onClick} aria-label="Timeline: các nốt chạy về vạch phát" />;
+}
+
+function geometry(w: number) {
+  return { x0: KEYBOARD_W + Math.round((w - KEYBOARD_W) * 0.22) };
+}
+
+function laneIndex(tl: Timeline) {
+  const map = new Map<string, number>();
+  tl.lanes.forEach((l, i) => map.set(`${l.part}:${l.staff}:${l.voice}`, i));
+  return map;
+}
+const laneCache = new WeakMap<Timeline, Map<string, number>>();
+const rangeCache = new WeakMap<Timeline, { lo: number; hi: number }>();
+
+function pitchRange(tl: Timeline) {
+  let r = rangeCache.get(tl);
+  if (!r) {
+    let lo = 127;
+    let hi = 0;
+    for (const n of tl.notes) {
+      lo = Math.min(lo, n.midi);
+      hi = Math.max(hi, n.midi);
+    }
+    if (lo > hi) [lo, hi] = [60, 72];
+    // Ít nhất hai quãng tám cho dễ nhìn, thêm lề trên dưới.
+    const pad = Math.max(2, Math.ceil((24 - (hi - lo)) / 2));
+    r = { lo: Math.max(21, lo - pad), hi: Math.min(108, hi + pad) };
+    rangeCache.set(tl, r);
+  }
+  return r;
+}
+
+function paintTimeline(g: CanvasRenderingContext2D, w: number, h: number, src: TimelineSource, pps: number, calm: boolean) {
+  const { tl, score } = src;
+  const tick = src.tick();
+  const now = tickToSeconds(tl, tick, 1);
+  const { x0 } = geometry(w);
+  const { lo, hi } = pitchRange(tl);
+  const rows = hi - lo + 1;
+  const rowH = h / rows;
+  const yOf = (midi: number) => h - (midi - lo + 1) * rowH;
+  let lanes = laneCache.get(tl);
+  if (!lanes) {
+    lanes = laneIndex(tl);
+    laneCache.set(tl, lanes);
+  }
+
+  // Nền và các hàng phím đen.
+  g.fillStyle = "#0f172a";
+  g.fillRect(0, 0, w, h);
+  for (let m = lo; m <= hi; m++) {
+    if (BLACK.has(m % 12)) {
+      g.fillStyle = "#111c33";
+      g.fillRect(KEYBOARD_W, yOf(m), w - KEYBOARD_W, rowH);
+    }
+    if (m % 12 === 0) {
+      g.fillStyle = "rgba(148,163,184,.18)";
+      g.fillRect(KEYBOARD_W, yOf(m) + rowH - 1, w - KEYBOARD_W, 1);
+    }
+  }
+
+  // Vạch ô nhịp và số ô.
+  const tFrom = now - (x0 - KEYBOARD_W) / pps;
+  const tTo = now + (w - x0) / pps;
+  g.font = "11px system-ui, sans-serif";
+  for (const occ of tl.occurrences) {
+    const s = tickToSeconds(tl, occ.playTick, 1);
+    if (s < tFrom - 1 || s > tTo) continue;
+    const x = x0 + (s - now) * pps;
+    if (x < KEYBOARD_W) continue;
+    g.fillStyle = "rgba(148,163,184,.28)";
+    g.fillRect(Math.round(x), 0, 1, h);
+    g.fillStyle = "rgba(203,213,225,.7)";
+    g.fillText(String(score.measures[occ.measure]?.number ?? ""), x + 3, 12);
+  }
+
+  // Các nốt.
+  const sounding = new Map<number, string>();
+  for (const n of tl.notes) {
+    const s = tickToSeconds(tl, n.playTick, 1);
+    if (s > tTo) break;
+    const e = tickToSeconds(tl, n.playTick + n.durationTicks, 1);
+    if (e < tFrom) continue;
+    const lane = lanes.get(`${n.part}:${n.staff}:${n.voice}`) ?? 0;
+    const color = LANE_COLORS[lane % LANE_COLORS.length];
+    const x1 = Math.max(KEYBOARD_W, x0 + (s - now) * pps);
+    const x2 = x0 + (e - now) * pps;
+    if (x2 <= KEYBOARD_W) continue;
+    const y = yOf(n.midi);
+    const on = s <= now && e > now;
+    if (on) sounding.set(n.midi, color);
+    const past = e <= now;
+    g.globalAlpha = past ? 0.35 : 1;
+    g.fillStyle = color;
+    if (on && !calm) {
+      g.shadowColor = color;
+      g.shadowBlur = 14;
+    }
+    roundRect(g, x1, y + 1, Math.max(3, x2 - x1 - 1), Math.max(3, rowH - 2), Math.min(4, rowH / 2));
+    g.fill();
+    g.shadowBlur = 0;
+    if (on) {
+      g.fillStyle = "rgba(255,255,255,.35)";
+      roundRect(g, x1, y + 1, Math.max(3, x2 - x1 - 1), Math.max(2, (rowH - 2) / 2.5), Math.min(4, rowH / 2));
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  // Vạch phát.
+  g.fillStyle = "#2dd4bf";
+  g.fillRect(x0 - 1, 0, 2, h);
+  if (!calm) {
+    g.fillStyle = "rgba(45,212,191,.18)";
+    g.fillRect(x0 - 6, 0, 12, h);
+  }
+
+  // Bàn phím dọc bên trái; phím đang vang sáng theo màu làn.
+  for (let m = lo; m <= hi; m++) {
+    const y = yOf(m);
+    const black = BLACK.has(m % 12);
+    const lit = sounding.get(m);
+    g.fillStyle = lit ?? (black ? "#1e293b" : "#e2e8f0");
+    g.fillRect(0, y, black ? KEYBOARD_W * 0.62 : KEYBOARD_W, rowH);
+    g.fillStyle = "rgba(15,23,42,.35)";
+    g.fillRect(0, y + rowH - 0.5, KEYBOARD_W, 0.5);
+    if (m % 12 === 0 && rowH >= 9) {
+      g.fillStyle = lit ? "#fff" : "#334155";
+      g.font = `${Math.min(11, rowH - 1)}px system-ui, sans-serif`;
+      g.fillText(`C${Math.floor(m / 12) - 1}`, KEYBOARD_W - 22, y + rowH - 2);
+    }
+  }
+  g.fillStyle = "rgba(148,163,184,.4)";
+  g.fillRect(KEYBOARD_W - 1, 0, 1, h);
+}
+
+function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}

@@ -6,6 +6,7 @@ import {
   PianoSampler, playheadAt, PPQ, Transport, transposeXml, LYRIC_COLOR, NOTE_NAME_COLOR, type HandMode, type PlayheadState, type Score, type ScoreLayout, type Timeline,
 } from "@hocnhac/music-engine";
 import type { LessonForPlayer } from "@/lib/lesson";
+import TimelineView, { type TimelineSource } from "./TimelineView";
 import { inkNoteNameLyrics, readOsmdLayout, setLyricColor, type OsmdLike } from "./osmd-layout";
 
 type Status = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
@@ -42,6 +43,9 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
   const [loop, setLoop] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   const [view, setView] = useState<View>({ hand: "both", transpose: 0, noteNames: false, lyrics: true });
   const [fullscreen, setFullscreen] = useState(false);
+  /** Chế độ xem: bản nhạc (Sheet) hoặc thanh nốt chạy ngang (Timeline kiểu ASA). */
+  const [mode, setMode] = useState<"sheet" | "timeline">("sheet");
+  const [pxPerSecond, setPxPerSecond] = useState(140);
   const viewRef = useRef(view);
   viewRef.current = view;
   const playerRef = useRef<HTMLDivElement>(null);
@@ -203,7 +207,8 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     let w = host.clientWidth;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ro = new ResizeObserver(() => {
-      if (Math.abs(host.clientWidth - w) < 8) return;
+      // Đang ở Timeline (bản nhạc bị ẩn): không vẽ lại ở độ rộng 0.
+      if (host.clientWidth < 50 || Math.abs(host.clientWidth - w) < 8) return;
       w = host.clientWidth;
       clearTimeout(timer);
       timer = setTimeout(relayout, 150);
@@ -452,6 +457,17 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     paint(tick, false);
   }, [ensureTransport, paint]);
 
+  const timelineSource = useCallback((): TimelineSource | null => {
+    const e = eng.current;
+    if (!e) return null;
+    return { score: e.score, tl: e.tl, tick: () => e.transport?.currentTick() ?? 0 };
+  }, []);
+  const onTimelineSeek = useCallback(async (tick: number) => {
+    const t = await ensureTransport();
+    t?.seek(tick);
+    paint(tick, false);
+  }, [ensureTransport, paint]);
+
   /** A = đầu bước đang phát; B = cuối ô nhịp đang phát. */
   const markLoop = (which: "a" | "b") => {
     const e = eng.current;
@@ -534,7 +550,21 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
       {status.kind === "error" && <p className="error">{status.message}</p>}
       {status.kind === "loading" && <p className="muted">Đang tải bản nhạc…</p>}
 
-      <div className="score-wrap" ref={wrapRef}>
+      <div className="mode-tabs" role="tablist" aria-label="Chế độ xem">
+        <button type="button" role="tab" aria-selected={mode === "sheet"} className={mode === "sheet" ? "on" : ""} onClick={() => setMode("sheet")}>Bản nhạc</button>
+        <button type="button" role="tab" aria-selected={mode === "timeline"} className={mode === "timeline" ? "on" : ""} onClick={() => setMode("timeline")}>Timeline</button>
+        {mode === "timeline" && (
+          <label className="tempo">
+            <span>Thu/phóng</span>
+            <input type="range" min={60} max={320} value={pxPerSecond} onChange={(ev) => setPxPerSecond(Number(ev.target.value))} aria-label="Độ rộng thời gian" />
+          </label>
+        )}
+      </div>
+      {mode === "timeline" && status.kind === "ready" && (
+        <TimelineView source={timelineSource} pxPerSecond={pxPerSecond} calm={opt.calm} onSeek={onTimelineSeek} />
+      )}
+
+      <div className="score-wrap" ref={wrapRef} hidden={mode === "timeline"}>
         <div className="score" ref={scoreRef} onClick={onScoreClick} />
         <div className="playhead" ref={cursorRef} aria-hidden="true" />
         <canvas className="ball-trail" ref={trailRef} aria-hidden="true" />

@@ -45,7 +45,7 @@ Chỉ số lượng, không có dữ liệu cá nhân.
 | progress.json | 72 | 55 | 17 | OK |
 | omr_jobs.json | 33 | 33 | 0 | OK |
 
-- 18 bản ghi cách ly đều do trỏ tới tài khoản đã bị xóa (1 yêu cầu, 17 dòng tiến độ). Cần chủ dự án quyết định giữ hay bỏ.
+- 18 bản ghi cách ly đều do trỏ tới tài khoản đã bị xóa (1 yêu cầu, 17 dòng tiến độ). Chủ dự án quyết định (04/12/2026): giữ trong bảng cách ly, không hiển thị, có thể xóa sau.
 - 9 chữ ký cam kết thuộc tài khoản đã xóa: vẫn giữ.
 - 18/18 hash mật khẩu là bcrypt, đọc được bằng Node; admin không dùng mật khẩu mặc định cũ.
 - Cột `legacy` khớp 100% với bản ghi gốc ở lessons (36), courses (10), media (210), agreements (25).

@@ -175,3 +175,23 @@ describe("kế hoạch đếm vào", () => {
     expect(countInPlan(6, 8, 0.4).hits.length).toBe(12);
   });
 });
+
+describe("giọng đếm một tốc độ", () => {
+  const durs: Record<string, number> = { "": 0.35, "-fast": 0.27, "-veryfast": 0.22, "-ultrafast": 0.16 };
+  const ctx = { decodeAudioData: (ab: ArrayBuffer, ok: (b: unknown) => void) => ok({ duration: ab.byteLength / 1000 }) };
+  const fetcher = (async (url: string) => {
+    const suf = Object.keys(durs).filter((s) => s && url.endsWith(`${s}.wav`))[0] ?? "";
+    return { ok: true, arrayBuffer: async () => new ArrayBuffer(Math.round(durs[suf] * 1000)) };
+  }) as unknown as typeof fetch;
+
+  it("chọn cùng một bản cho mọi chữ, chậm nhất mà vẫn vừa", async () => {
+    const v = new CountVoice(ctx as unknown as BaseAudioContext, "/v/", fetcher);
+    await v.load();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(v.chooseVariant([{ word: "one", slot: 0.5 }, { word: "and", slot: 0.4 }])).toEqual({ suffix: "", rate: 1 });
+    expect(v.chooseVariant([{ word: "one", slot: 0.5 }, { word: "and", slot: 0.23 }])).toEqual({ suffix: "-veryfast", rate: 1 });
+    const fast = v.chooseVariant([{ word: "and", slot: 0.1 }])!;
+    expect(fast.suffix).toBe("-ultrafast");
+    expect(fast.rate).toBeCloseTo(1.12);
+  });
+});

@@ -1,7 +1,7 @@
 import type { Timeline } from "../types";
 import { secondsToTick, tickToSeconds, type Beat } from "../timeline";
 import { click, type Instrument } from "./sampler";
-import { countInPlan, woodClick, type CountVoice, type SoundHandle } from "./count-voice";
+import { CountVoice, countInPlan, woodClick, type SoundHandle } from "./count-voice";
 
 /** Phần tối thiểu của HTMLMediaElement mà transport cần (beat / vocal mp3). */
 export interface MediaTrack {
@@ -185,20 +185,18 @@ export class Transport {
     const deadline = start + total;
     const level = ci.level ?? 0.75;
     const voice = ci.voice?.ready ? ci.voice : null;
-    for (const h of plan.hits) {
+    // Khoảng của mỗi chữ: tới chữ kế tiếp (hoặc tới lúc nhạc vào), trừ một chút cho dứt khoát.
+    const words = plan.hits.map((h, i) => {
       const at = start + h.offset * unitSec;
-      const slotSec = unitSec * h.span;
+      const nextAt = i + 1 < plan.hits.length ? start + plan.hits[i + 1].offset * unitSec : deadline;
+      return { at, h, word: h.subdivision ? "and" : h.number ? CountVoice.wordFor(h.number) : "", slot: nextAt - at - 0.015 };
+    });
+    const variant = voice?.chooseVariant(words.filter((w) => w.word)) ?? null;
+    for (const { at, h, word } of words) {
       this.countSounds.push(woodClick(this.ctx, at, (h.accent ? 0.18 : 0.13) * level));
-      if (!voice) continue;
-      if (h.subdivision) {
-        const slot = Math.min(slotSec * 0.92, deadline - at - 0.008);
-        const r = slot >= 0.07 ? voice.say(at, "and", slot, level * 0.9) : null;
-        if (r) this.countSounds.push(r);
-      } else if (h.number) {
-        const slot = Math.min(0.86 * slotSec, deadline - at - 0.012);
-        const r = slot >= 0.07 ? voice.say(at, h.number, slot, level * 1.05 * (h.accent ? 1.12 : 1)) : null;
-        if (r) this.countSounds.push(r);
-      }
+      if (!voice || !variant || !word) continue;
+      const r = voice.say(at, h.subdivision ? "and" : h.number!, variant, level * (h.subdivision ? 1.1 : h.accent ? 1.35 : 1.25));
+      if (r) this.countSounds.push(r);
     }
     return total;
   }

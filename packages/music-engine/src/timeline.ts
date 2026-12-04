@@ -1,4 +1,4 @@
-import { PPQ, type CursorStep, type PlayNote, type Score, type TempoSegment, type Timeline } from "./types";
+import { PPQ, type CursorStep, type Lane, type PlayNote, type Score, type TempoSegment, type Timeline } from "./types";
 import { unrollMeasures } from "./unroll";
 
 export const DEFAULT_BPM = 120;
@@ -57,7 +57,7 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
       if (!n.grace) {
         let step = stepMap.get(playTick);
         if (!step) {
-          step = { playTick, measure: occ.measure, occurrenceId: occ.occurrenceId, scoreTick: n.tick, noteIds: [], melodyNoteId: null };
+          step = { playTick, measure: occ.measure, occurrenceId: occ.occurrenceId, scoreTick: n.tick, noteIds: [], melodyNoteId: null, laneNoteIds: [] };
           stepMap.set(playTick, step);
         }
         step.noteIds.push(n.id);
@@ -84,27 +84,53 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
   }
   notes.sort((a, b) => a.playTick - b.playTick || a.midi - b.midi);
 
-  // 2. Bước con trỏ + nốt giai điệu đang vang tại mỗi bước.
+  // 2. Bước con trỏ + nốt đang vang của từng làn (bè trên khuông) tại mỗi bước.
   const steps = [...stepMap.values()].sort((a, b) => a.playTick - b.playTick);
-  const mel = opts.melody ?? { part: 0, staff: 0 };
   const byId = new Map(score.notes.map((n) => [n.id, n]));
-  const melodyNotes = notes.filter((n) => n.part === mel.part && n.staff === mel.staff && !n.grace);
-  let k = 0;
-  for (const step of steps) {
-    while (k < melodyNotes.length && melodyNotes[k].playTick + melodyNotes[k].durationTicks <= step.playTick) k++;
-    let best: PlayNote | null = null;
-    for (let j = k; j < melodyNotes.length && melodyNotes[j].playTick <= step.playTick; j++) {
-      const n = melodyNotes[j];
-      if (n.playTick + n.durationTicks > step.playTick && (!best || n.midi > best.midi)) best = n;
-    }
-    // Nốt nối: viên bi chuyển sang đầu nốt được nối (vị trí đang thấy trên bản nhạc).
-    if (best) {
+  const laneKey = (n: { part: number; staff: number; voice: string }) => `${n.part}:${n.staff}:${n.voice}`;
+  const laneMap = new Map<string, Lane>();
+  for (const n of notes) if (!n.grace && !laneMap.has(laneKey(n))) laneMap.set(laneKey(n), { part: n.part, staff: n.staff, voice: n.voice });
+  const lanes = [...laneMap.values()].sort((a, b) => a.part - b.part || a.staff - b.staff || a.voice.localeCompare(b.voice, undefined, { numeric: true }));
+
+  /** Nốt cao nhất đang vang của một nhóm nốt tại mỗi bước (đầu nốt nối nếu có). */
+  const sounding = (group: PlayNote[], same: (w: { part: number; staff: number; voice: string }) => boolean) => {
+    const out: (number | null)[] = [];
+    let k = 0;
+    for (const step of steps) {
+      while (k < group.length && group[k].playTick + group[k].durationTicks <= step.playTick) k++;
+      let best: PlayNote | null = null;
+      for (let j = k; j < group.length && group[j].playTick <= step.playTick; j++) {
+        const n = group[j];
+        if (n.playTick + n.durationTicks > step.playTick && (!best || n.midi > best.midi)) best = n;
+      }
+      if (!best) {
+        out.push(null);
+        continue;
+      }
+      // Nốt nối: viên bi chuyển sang đầu nốt được nối (vị trí đang thấy trên bản nhạc).
       const cont = step.noteIds.map((id) => byId.get(id)).find(
-        (w) => w && w.tieStop && w.part === best!.part && w.staff === best!.staff && w.midi === best!.midi,
+        (w) => w && w.tieStop && same(w) && w.midi === best!.midi,
       );
-      step.melodyNoteId = cont ? cont.id : best.noteId;
-    } else step.melodyNoteId = null;
-  }
+      out.push(cont ? cont.id : best.noteId);
+    }
+    return out;
+  };
+
+  const mel = opts.melody ?? { part: 0, staff: 0 };
+  const melody = sounding(
+    notes.filter((n) => n.part === mel.part && n.staff === mel.staff && !n.grace),
+    (w) => w.part === mel.part && w.staff === mel.staff,
+  );
+  const perLane = lanes.map((ln) =>
+    sounding(
+      notes.filter((n) => !n.grace && n.part === ln.part && n.staff === ln.staff && n.voice === ln.voice),
+      (w) => w.part === ln.part && w.staff === ln.staff && w.voice === ln.voice,
+    ),
+  );
+  steps.forEach((step, i) => {
+    step.melodyNoteId = melody[i];
+    step.laneNoteIds = perLane.map((l) => l[i]);
+  });
 
   // 3. Bản đồ tempo trên trục phát.
   const tempo: TempoSegment[] = [];
@@ -128,7 +154,7 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
 
   const lastOcc = occurrences.at(-1);
   return {
-    occurrences, notes, steps, tempo,
+    occurrences, notes, steps, lanes, tempo,
     durationTicks: lastOcc ? lastOcc.playTick + lastOcc.durationTicks : 0,
   };
 }

@@ -91,31 +91,50 @@ export class CountVoice {
     }
   }
 
-  /** Chọn bản nói vừa với khoảng trống (giây); chỉ nén thêm tối đa 1,3 lần khi cần. */
-  pick(word: string, slot: number): { buffer: AudioBuffer; rate: number } | null {
-    let best: AudioBuffer | null = null;
-    for (const s of SUFFIXES) {
-      const b = this.buffers.get(word + s);
-      if (!b) continue;
-      best = b;
-      if (b.duration <= slot * 0.97) return { buffer: b, rate: 1 };
+  /**
+   * Chọn MỘT bản nói cho cả lần đếm (cùng tốc độ cho mọi chữ, kể cả "and"), để giọng đều và rõ:
+   * bản chậm nhất mà mọi chữ đều nói trọn trong khoảng của nó. Nếu tempo quá nhanh thì dùng bản
+   * nhanh nhất và chỉ tăng tốc rất ít (tối đa 1,12 lần) để giọng không bị méo.
+   */
+  chooseVariant(items: { word: string; slot: number }[]): { suffix: string; rate: number } | null {
+    let fallback: { suffix: string; rate: number } | null = null;
+    for (const suffix of SUFFIXES) {
+      let need = 0;
+      let ok = true;
+      for (const it of items) {
+        const b = this.buffers.get(it.word + suffix);
+        if (!b) {
+          ok = false;
+          break;
+        }
+        need = Math.max(need, b.duration / Math.max(0.05, it.slot));
+      }
+      if (!ok) continue;
+      if (need <= 1) return { suffix, rate: 1 };
+      fallback = { suffix, rate: Math.min(1.12, need) };
     }
-    if (!best) return null;
-    return { buffer: best, rate: Math.min(1.3, Math.max(1, best.duration / Math.max(0.05, slot))) };
+    return fallback;
   }
 
-  /** Đọc một số (1…16) hoặc "and" lúc `when`, gọn trong `slot` giây. */
-  say(when: number, word: number | "and", slot: number, gain = 0.9, destination: AudioNode = this.ctx.destination): SoundHandle | null {
-    const w = word === "and" ? "and" : COUNT_WORDS[Math.max(0, Math.min(15, Math.round(word) - 1))];
-    const p = this.pick(w, slot);
-    if (!p) return null;
+  static wordFor(word: number | "and") {
+    return word === "and" ? "and" : COUNT_WORDS[Math.max(0, Math.min(15, Math.round(word) - 1))];
+  }
+
+  /** Đọc một số (1…16) hoặc "and" lúc `when` bằng bản nói đã chọn. */
+  say(
+    when: number, word: number | "and", variant: { suffix: string; rate: number }, gain = 1,
+    destination: AudioNode = this.ctx.destination,
+  ): SoundHandle | null {
+    const w = CountVoice.wordFor(word);
+    const buffer = this.buffers.get(w + variant.suffix) ?? this.buffers.get(w);
+    if (!buffer) return null;
     const src = this.ctx.createBufferSource();
     const g = this.ctx.createGain();
-    src.buffer = p.buffer;
-    src.playbackRate.value = p.rate;
-    const dur = p.buffer.duration / p.rate;
+    src.buffer = buffer;
+    src.playbackRate.value = variant.rate;
+    const dur = buffer.duration / variant.rate;
     g.gain.setValueAtTime(gain, when);
-    g.gain.setValueAtTime(gain, when + Math.max(0, dur - 0.02));
+    g.gain.setValueAtTime(gain, when + Math.max(0, dur - 0.015));
     g.gain.linearRampToValueAtTime(0, when + dur);
     src.connect(g);
     g.connect(destination);

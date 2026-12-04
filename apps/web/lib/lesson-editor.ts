@@ -29,6 +29,8 @@ export const FILE_FIELDS = {
   drumBeat: { role: "drum-beat", kinds: ["audio"], exts: null, label: "Nhạc beat cho Học trống" },
   brassXml: { role: "brass-score", kinds: ["score"], exts: ["xml", "musicxml", "mxl"], label: "Tổng phổ Học kèn (MusicXML)" },
   brassBeat: { role: "brass-beat", kinds: ["audio"], exts: null, label: "Nhạc beat cho Học kèn" },
+  bandBeat: { role: "band-beat", kinds: ["audio"], exts: null, label: "Beat riêng cho Band Studio" },
+  bandVocal: { role: "band-vocal", kinds: ["audio"], exts: null, label: "Vocal riêng cho Band Studio" },
 } as const;
 export type FileField = keyof typeof FILE_FIELDS;
 
@@ -58,7 +60,7 @@ async function teacherModuleKeys(userId: string): Promise<string[]> {
   return all.filter((k) => set.has(k));
 }
 
-async function ownedCourseIds(u: PermUser): Promise<Set<string>> {
+export async function ownedCourseIds(u: PermUser): Promise<Set<string>> {
   const rows = await getDb().select({ id: schema.courses.id }).from(schema.courses).where(eq(schema.courses.ownerId, u.id));
   return new Set(rows.map((r) => r.id));
 }
@@ -96,7 +98,7 @@ export async function editableLessons(u: PermUser) {
   };
 }
 
-async function loadEditable(u: PermUser, id: string) {
+export async function loadEditable(u: PermUser, id: string) {
   const db = getDb();
   const [row] = await db.select().from(L).where(eq(L.id, id));
   if (!row) throw new LibError(404, "Không tìm thấy bài học.");
@@ -170,7 +172,7 @@ export async function lessonForEdit(u: PermUser, id: string) {
       ...(Object.fromEntries((Object.keys(AUTO_PIANO) as AutoPianoField[]).map((f) => [f, (AUTO_PIANO[f] as readonly string[]).includes(String(lg[`auto_piano_${f}`])) ? String(lg[`auto_piano_${f}`]) : AUTO_PIANO[f][0]])) as Record<AutoPianoField, string>),
     },
     brass: brassEditOf(lg.modules),
-    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? ""), drumXml: String(moduleConfig(lg.modules, "drum")?.xml ?? ""), drumBeat: String(moduleConfig(lg.modules, "drum")?.beat ?? ""), brassXml: String(moduleConfig(lg.modules, "brass")?.xml ?? ""), brassBeat: String(moduleConfig(lg.modules, "brass")?.beat ?? "") },
+    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? ""), drumXml: String(moduleConfig(lg.modules, "drum")?.xml ?? ""), drumBeat: String(moduleConfig(lg.modules, "drum")?.beat ?? ""), brassXml: String(moduleConfig(lg.modules, "brass")?.xml ?? ""), brassBeat: String(moduleConfig(lg.modules, "brass")?.beat ?? ""), bandBeat: String(moduleConfig(lg.modules, "band")?.beat ?? ""), bandVocal: String(moduleConfig(lg.modules, "band")?.vocal ?? "") },
   };
 }
 

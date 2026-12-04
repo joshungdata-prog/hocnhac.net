@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ScorePreview from "./ScorePreview";
+import ShareDialog from "./ShareDialog";
+import { api, uploadFile } from "./uploader";
 
 interface Lib { id: string; kind: string; name: string; ownerName: string | null; mine: boolean }
 interface Folder { id: string; libraryId: string; parentId: string | null; name: string; sortOrder: number }
@@ -12,11 +14,17 @@ interface Item {
   visibility: string; status: string; needsReview: string | null; createdAt: string | null; deletedAt: string | null; lessons: number;
   can: { preview: boolean; download: boolean; edit: boolean; delete: boolean; restore: boolean; purge: boolean };
 }
-type Detail = Omit<Item, "lessons"> & { originalName: string | null; sha256: string | null; folders: { id: string; name: string }[]; lessons: { id: string; title: string; roles: string[] }[] };
+type Detail = Omit<Item, "lessons"> & {
+  originalName: string | null; sha256: string | null; folders: { id: string; name: string }[]; lessons: { id: string; title: string; roles: string[] }[];
+  favorite: boolean; canShare: boolean; parts: { name: string | null; instrument: string | null; staves: number }[];
+};
+interface Upload { key: string; name: string; size: number; sent: number; state: "wait" | "up" | "done" | "error"; msg?: string; assetId?: string }
+type ShareTarget = { type: "asset" | "folder" | "library"; id: string; name: string };
 
 const KINDS: [string, string][] = [["", "Mọi loại"], ["score", "Bản nhạc"], ["pdf", "PDF"], ["audio", "Âm thanh"], ["video", "Video"], ["image", "Hình ảnh"], ["midi", "MIDI"], ["document", "Tài liệu"]];
 const KIND_ICON: Record<string, string> = { score: "♫", pdf: "📄", audio: "🔊", video: "🎬", image: "🖼", midi: "🎹", document: "📃", other: "📦" };
 const REVIEW: Record<string, string> = { unclassified: "Chưa phân loại", "no-media-record": "Bài học đang dùng, chưa có hồ sơ", duplicate: "Nghi trùng", pending: "Chờ duyệt" };
+const ACCEPT = ".musicxml,.xml,.mxl,.mscz,.mid,.midi,.pdf,.mp3,.wav,.m4a,.ogg,.flac,.aac,.mp4,.webm,.mov,.m4v,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.txt,.rtf,.odt,.sf2,.sty";
 const fmtSize = (n: number | null) => (n == null ? "" : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 
 /** Media Library: điều hướng | danh sách | chi tiết (phương án mục 6–8). */
@@ -37,6 +45,12 @@ export default function MediaLibrary({ role }: { role: string }) {
   const [navOpen, setNavOpen] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set(["lib_common"]));
   const [syncing, setSyncing] = useState(false);
+  const [bump, setBump] = useState(0);
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [shareTarget, setShareTarget] = useState<ShareTarget | null>(null);
+  const [naming, setNaming] = useState<{ mode: "new" | "rename"; value: string } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const reqId = useRef(0);
 
   const loadTree = useCallback(async () => {
@@ -60,7 +74,7 @@ export default function MediaLibrary({ role }: { role: string }) {
       .then((d) => id === reqId.current && setData(d))
       .catch(() => id === reqId.current && setErr("Không tải được danh sách."))
       .finally(() => id === reqId.current && setLoading(false));
-  }, [scope, qDebounced, kind, sort, page, tree?.synced]);
+  }, [scope, qDebounced, kind, sort, page, tree?.synced, bump]);
 
   useEffect(() => {
     if (!sel) return setDetail(null);
@@ -69,7 +83,67 @@ export default function MediaLibrary({ role }: { role: string }) {
     return () => {
       live = false;
     };
-  }, [sel]);
+  }, [sel, bump]);
+
+  const refresh = useCallback(async () => {
+    setBump((b) => b + 1);
+    await loadTree();
+  }, [loadTree]);
+
+  // Thư mục/thư viện đang mở: đích tải lên và tạo thư mục.
+  const [scopeKind, scopeId] = scope.split(/:(.*)/s);
+  const curFolder = scopeKind === "folder" ? tree?.folders.find((f) => f.id === scopeId) ?? null : null;
+  const curLib = scopeKind === "library" ? tree?.libraries.find((l) => l.id === scopeId) ?? null : curFolder ? tree?.libraries.find((l) => l.id === curFolder.libraryId) ?? null : null;
+  const canMakeFolder = role === "admin" || !curLib || curLib.mine;
+
+  const startUploads = async (files: FileList | File[]) => {
+    const list = [...files].map((f, i) => ({ f, key: `${Date.now()}-${i}-${f.name}` }));
+    if (!list.length) return;
+    setUploads((u) => [...u.filter((x) => x.state !== "done"), ...list.map(({ f, key }) => ({ key, name: f.name, size: f.size, sent: 0, state: "wait" as const }))]);
+    const folderId = curFolder?.id ?? null;
+    const patch = (key: string, p: Partial<Upload>) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
+    for (const { f, key } of list) {
+      patch(key, { state: "up" });
+      try {
+        const r = await uploadFile(f, { folderId, onProgress: (sent) => patch(key, { sent }) });
+        const msg = r.duplicates.length ? `Trùng nội dung với: ${r.duplicates.map((d) => d.title).join(", ")}` : r.folderError ?? undefined;
+        patch(key, { state: "done", sent: f.size, assetId: r.assetId, msg });
+      } catch (e) {
+        patch(key, { state: "error", msg: (e as Error).message });
+      }
+    }
+    await refresh();
+  };
+
+  const saveName = async () => {
+    if (!naming) return;
+    setErr("");
+    try {
+      if (naming.mode === "new") {
+        const f = await api<{ id: string }>("/api/thu-vien/folders", "POST", { name: naming.value, parentId: curFolder?.id ?? null, libraryId: curFolder ? null : curLib?.id ?? null });
+        await loadTree();
+        if (curFolder) setOpen((s) => new Set(s).add(curFolder.id));
+        else if (curLib) setOpen((s) => new Set(s).add(curLib.id));
+        setScope(`folder:${f.id}`);
+      } else if (curFolder) {
+        await api(`/api/thu-vien/folders/${curFolder.id}`, "PATCH", { name: naming.value });
+        await loadTree();
+      }
+      setNaming(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const trashFolder = async () => {
+    if (!curFolder || !confirm(`Bỏ thư mục “${curFolder.name}” vào thùng rác? Tài nguyên bên trong vẫn giữ nguyên trong thư viện.`)) return;
+    try {
+      await api(`/api/thu-vien/folders/${curFolder.id}`, "DELETE");
+      setScope(curLib ? `library:${curLib.id}` : "mine");
+      await loadTree();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
 
   const children = useMemo(() => {
     const m = new Map<string, Folder[]>();
@@ -145,6 +219,11 @@ export default function MediaLibrary({ role }: { role: string }) {
           <option value="size">Dung lượng</option>
           <option value="kind">Loại file</option>
         </select>
+        <button type="button" onClick={() => fileInput.current?.click()} title="Tải file lên">⬆ Tải lên</button>
+        <input ref={fileInput} type="file" multiple accept={ACCEPT} hidden onChange={(e) => {
+          if (e.target.files) void startUploads(e.target.files);
+          e.target.value = "";
+        }} />
         <div className="seg" role="group" aria-label="Kiểu xem">
           <button type="button" className={view === "list" ? "on" : ""} onClick={() => setView("list")} title="Danh sách">☰</button>
           <button type="button" className={view === "grid" ? "on" : ""} onClick={() => setView("grid")} title="Lưới">▦</button>
@@ -170,7 +249,22 @@ export default function MediaLibrary({ role }: { role: string }) {
         {catNodes("root", 0)}
       </nav>
 
-      <section className="mlib-main" aria-live="polite">
+      <section
+        className={`mlib-main${dragging ? " dragging" : ""}`}
+        aria-live="polite"
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) {
+            e.preventDefault();
+            setDragging(true);
+          }
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          if (e.dataTransfer.files.length) void startUploads(e.dataTransfer.files);
+        }}
+      >
         {tree && !tree.synced && (
           <div className="card mlib-banner">
             {role === "admin" ? (
@@ -186,7 +280,48 @@ export default function MediaLibrary({ role }: { role: string }) {
         <div className="mlib-head">
           <h1>{scopeTitle}</h1>
           <span className="muted small">{loading ? "Đang tải…" : data ? `${data.total} tài nguyên` : ""}</span>
+          <span className="mlib-head-actions">
+            {canMakeFolder && ["mine", "library", "folder"].includes(scopeKind) && <button type="button" className="ghost small" onClick={() => setNaming({ mode: "new", value: "" })}>＋ Thư mục</button>}
+            {curFolder && canMakeFolder && (
+              <>
+                <button type="button" className="ghost small" onClick={() => setNaming({ mode: "rename", value: curFolder.name })}>Đổi tên</button>
+                <button type="button" className="ghost small" onClick={() => setShareTarget({ type: "folder", id: curFolder.id, name: curFolder.name })}>Chia sẻ</button>
+                <button type="button" className="ghost small" onClick={trashFolder}>Xóa thư mục</button>
+              </>
+            )}
+            {scopeKind === "library" && curLib && (curLib.mine || role === "admin") && (
+              <button type="button" className="ghost small" onClick={() => setShareTarget({ type: "library", id: curLib.id, name: curLib.name })}>Chia sẻ thư viện</button>
+            )}
+          </span>
         </div>
+        {naming && (
+          <form className="mlib-naming" onSubmit={(e) => {
+            e.preventDefault();
+            void saveName();
+          }}>
+            <input autoFocus value={naming.value} onChange={(e) => setNaming({ ...naming, value: e.target.value })} placeholder={naming.mode === "new" ? `Tên thư mục mới${curFolder ? ` trong “${curFolder.name}”` : ""}` : "Tên mới"} maxLength={200} aria-label="Tên thư mục" />
+            <button type="submit" disabled={!naming.value.trim()}>{naming.mode === "new" ? "Tạo" : "Lưu"}</button>
+            <button type="button" className="ghost" onClick={() => setNaming(null)}>Hủy</button>
+          </form>
+        )}
+        {uploads.length > 0 && (
+          <div className="card mlib-uploads">
+            <div className="row-between">
+              <strong className="small">Tải lên{curFolder ? ` vào “${curFolder.name}”` : " vào thư viện của tôi"}</strong>
+              {uploads.every((x) => x.state === "done" || x.state === "error") && <button type="button" className="ghost small" onClick={() => setUploads([])}>Ẩn</button>}
+            </div>
+            {uploads.map((x) => (
+              <div key={x.key} className={`up-row ${x.state}`}>
+                <span className="t">{x.name}</span>
+                <progress max={x.size} value={x.sent} />
+                <span className="small">{x.state === "wait" ? "Chờ" : x.state === "up" ? `${Math.round((100 * x.sent) / x.size)}%` : x.state === "done" ? "Xong" : "Lỗi"}</span>
+                {x.msg && <span className={`small msg${x.state === "error" ? " err" : ""}`}>{x.msg}</span>}
+                {x.assetId && <button type="button" className="ghost small" onClick={() => setSel(x.assetId!)}>Mở</button>}
+              </div>
+            ))}
+          </div>
+        )}
+        {dragging && <div className="mlib-drop">Thả file vào đây để tải lên{curFolder ? ` thư mục “${curFolder.name}”` : ""}</div>}
         {err && <p className="err">{err}</p>}
         {data && data.items.length === 0 && !loading && <p className="muted">Không có tài nguyên nào ở đây.</p>}
         {view === "list" ? (
@@ -234,9 +369,21 @@ export default function MediaLibrary({ role }: { role: string }) {
       {sel && (
         <aside className="mlib-detail" aria-label="Chi tiết tài nguyên">
           <button type="button" className="ghost close" onClick={() => setSel(null)} aria-label="Đóng">✕</button>
-          {!detail ? <p className="muted">Đang tải…</p> : <DetailPane d={detail} />}
+          {!detail ? <p className="muted">Đang tải…</p> : (
+            <DetailPane
+              d={detail}
+              myFolders={(tree?.folders ?? []).filter((f) => role === "admin" || tree?.libraries.find((l) => l.id === f.libraryId)?.mine)}
+              onChanged={refresh}
+              onClosed={() => {
+                setSel(null);
+                void refresh();
+              }}
+              onShare={() => setShareTarget({ type: "asset", id: detail.id, name: detail.title })}
+            />
+          )}
         </aside>
       )}
+      {shareTarget && <ShareDialog {...shareTarget} onClose={() => setShareTarget(null)} />}
     </div>
   );
 }
@@ -256,11 +403,64 @@ function NavItem(p: { depth: number; active: boolean; icon: string; label: strin
   );
 }
 
-function DetailPane({ d }: { d: Detail }) {
+function DetailPane({ d, myFolders, onChanged, onClosed, onShare }: { d: Detail; myFolders: Folder[]; onChanged: () => void; onClosed: () => void; onShare: () => void }) {
   const src = `/api/thu-vien/assets/${encodeURIComponent(d.id)}/file`;
+  const base = `/api/thu-vien/assets/${encodeURIComponent(d.id)}`;
+  const [title, setTitle] = useState(d.title);
+  const [editing, setEditing] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    setTitle(d.title);
+    setEditing(false);
+    setErr("");
+  }, [d.id, d.title]);
+  const run = async (fn: () => Promise<unknown>, after: () => void = onChanged) => {
+    setErr("");
+    try {
+      await fn();
+      after();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const trash = () =>
+    run(async () => {
+      try {
+        await api(base, "DELETE");
+      } catch (e) {
+        const lessons = (e as { body?: { lessons?: number } }).body?.lessons;
+        if (!lessons) throw e;
+        if (!confirm(`Tài nguyên đang dùng trong ${lessons} bài học. Vẫn bỏ vào thùng rác? Bài học sẽ báo thiếu file cho tới khi khôi phục.`)) return;
+        await api(`${base}?force=1`, "DELETE");
+      }
+    }, onClosed);
+  const inFolder = new Set(d.folders.map((f) => f.id));
   return (
     <div className="detail-body">
-      <h2>{d.title}</h2>
+      {editing ? (
+        <form className="mlib-naming" onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => api(base, "PATCH", { title }), () => {
+            setEditing(false);
+            onChanged();
+          });
+        }}>
+          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} aria-label="Tên tài nguyên" />
+          <button type="submit" disabled={!title.trim()}>Lưu</button>
+          <button type="button" className="ghost" onClick={() => setEditing(false)}>Hủy</button>
+        </form>
+      ) : (
+        <h2>
+          {d.title}{" "}
+          {d.can.edit && !d.deletedAt && <button type="button" className="ghost small" onClick={() => setEditing(true)} aria-label="Đổi tên">✎</button>}
+          {!d.deletedAt && (
+            <button type="button" className={`ghost small fav${d.favorite ? " on" : ""}`} onClick={() => run(() => api(`${base}/favorite`, d.favorite ? "DELETE" : "PUT"))} aria-label={d.favorite ? "Bỏ yêu thích" : "Yêu thích"} title={d.favorite ? "Bỏ yêu thích" : "Yêu thích"}>
+              {d.favorite ? "★" : "☆"}
+            </button>
+          )}
+        </h2>
+      )}
+      {err && <p className="err small">{err}</p>}
       <div className="preview">
         {d.missing ? (
           <p className="muted small">Không thấy file trên máy chủ.</p>
@@ -285,7 +485,20 @@ function DetailPane({ d }: { d: Detail }) {
         <dt>Loại</dt><dd>{(d.ext ?? "").toUpperCase()} · {fmtSize(d.size)}</dd>
         <dt>Chủ sở hữu</dt><dd>{d.mine ? "Tôi" : d.ownerName ?? "Học Nhạc"}</dd>
         <dt>Quyền truy cập</dt><dd>{d.visibility === "public" ? "Công khai" : "Riêng tư"}{d.status !== "approved" ? ` · ${d.status}` : ""}</dd>
-        {d.folders.length > 0 && (<><dt>Thư mục</dt><dd>{d.folders.map((f) => f.name).join(", ")}</dd></>)}
+        {d.folders.length > 0 && (
+          <>
+            <dt>Thư mục</dt>
+            <dd>
+              {d.folders.map((f) => (
+                <span key={f.id} className="chip">
+                  {f.name}
+                  {d.can.edit && <button type="button" className="ghost" onClick={() => run(() => api(base, "PATCH", { removeFolderId: f.id }))} aria-label={`Bỏ khỏi ${f.name}`}>×</button>}
+                </span>
+              ))}
+            </dd>
+          </>
+        )}
+        {d.parts.length > 0 && (<><dt>Bè</dt><dd>{d.parts.map((p) => p.name).join(", ")}</dd></>)}
         {d.originalName && (<><dt>Tên file gốc</dt><dd className="break">{d.originalName}</dd></>)}
         {d.sha256 && (<><dt>Mã kiểm tra</dt><dd className="mono">{d.sha256.slice(0, 16)}…</dd></>)}
         {d.createdAt && (<><dt>Ngày tải lên</dt><dd>{d.createdAt.slice(0, 10)}</dd></>)}
@@ -298,8 +511,24 @@ function DetailPane({ d }: { d: Detail }) {
       ) : (
         <p className="muted small">Chưa gắn vào bài học nào.</p>
       )}
+      {d.can.edit && !d.deletedAt && myFolders.length > 0 && (
+        <label className="field small">
+          <span>Thêm vào thư mục</span>
+          <select value="" onChange={(e) => e.target.value && run(() => api(base, "PATCH", { addFolderId: e.target.value }))}>
+            <option value="">Chọn thư mục…</option>
+            {myFolders.filter((f) => !inFolder.has(f.id)).sort((a, b) => a.name.localeCompare(b.name, "vi")).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </label>
+      )}
       <div className="tool-actions">
         {d.can.download && !d.missing && <a className="btn ghost" href={`${src}?download=1`}>Tải file gốc</a>}
+        {d.canShare && !d.deletedAt && <button type="button" className="ghost" onClick={onShare}>Chia sẻ</button>}
+        {d.needsReview && d.can.edit && !d.deletedAt && <button type="button" className="ghost" onClick={() => run(() => api(base, "PATCH", { reviewed: true }))}>Đã phân loại xong</button>}
+        {!d.deletedAt && d.can.delete && <button type="button" className="ghost danger" onClick={trash}>Bỏ vào thùng rác</button>}
+        {d.deletedAt && d.can.restore && <button type="button" onClick={() => run(() => api(`${base}/restore`, "POST"), onClosed)}>Khôi phục</button>}
+        {d.deletedAt && d.can.purge && (
+          <button type="button" className="ghost danger" onClick={() => confirm("Xóa vĩnh viễn tài nguyên này? Không hoàn tác được.") && run(() => api(`${base}?purge=1`, "DELETE"), onClosed)}>Xóa vĩnh viễn</button>
+        )}
       </div>
     </div>
   );

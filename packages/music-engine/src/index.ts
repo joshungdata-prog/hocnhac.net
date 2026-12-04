@@ -10,3 +10,4 @@ export { PianoSampler, click, type Instrument } from "./audio/sampler";
 export { CountVoice, countInPlan, woodClick, COUNT_WORDS, type CountHit, type SoundHandle } from "./audio/count-voice";
 export { Transport, type CountInOptions, type TransportOptions, type MediaTrack, type TransportState } from "./audio/transport";
 export { buildScoreLayout, playheadAt, hitTest, type ScoreLayout, type DrawnNote, type DrawnMeasure, type PlayheadState, type PlayheadOptions } from "./render/score-map";
+export { filterHandXml, transposeXml, displayXml, LYRIC_COLOR, NOTE_NAME_COLOR, type HandMode } from "./xml-transform";

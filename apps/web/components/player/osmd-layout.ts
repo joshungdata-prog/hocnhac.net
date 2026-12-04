@@ -51,3 +51,37 @@ export function readOsmdLayout(osmd: OsmdLike, offset: { x: number; y: number })
   });
   return { notes, measures };
 }
+
+interface LyricOsmd {
+  EngravingRules: { DefaultColorLyrics: string };
+  GraphicSheet: {
+    MeasureList: ({ staffEntries: { LyricsEntries?: { LyricsEntry?: { VerseNumber: string }; GraphicalLabel?: { SVGNode?: Node } }[] }[] } | undefined)[][];
+  };
+}
+
+/** Lời hát màu tím như bản cũ (đặt trước khi vẽ). OSMD không đọc màu lời trong MusicXML. */
+export function setLyricColor(osmd: unknown, color: string) {
+  (osmd as LyricOsmd).EngravingRules.DefaultColorLyrics = color;
+}
+
+/** Sau khi vẽ: tô màu riêng cho dòng tên nốt (là lời số lớn nhất do displayXml thêm vào). */
+export function inkNoteNameLyrics(osmd: unknown, color: string) {
+  const sheet = (osmd as LyricOsmd).GraphicSheet;
+  const entries: { verse: number; node?: Node }[] = [];
+  for (const staves of sheet.MeasureList) {
+    for (const gm of staves ?? []) {
+      for (const se of gm?.staffEntries ?? []) {
+        for (const le of se.LyricsEntries ?? []) {
+          entries.push({ verse: Number(le.LyricsEntry?.VerseNumber) || 1, node: le.GraphicalLabel?.SVGNode });
+        }
+      }
+    }
+  }
+  const top = Math.max(0, ...entries.map((e) => e.verse));
+  for (const e of entries) {
+    if (e.verse !== top || !e.node) continue;
+    const el = e.node as Element;
+    el.setAttribute("fill", color);
+    el.querySelectorAll?.("text, tspan").forEach((t) => t.setAttribute("fill", color));
+  }
+}

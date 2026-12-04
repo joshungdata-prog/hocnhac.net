@@ -53,6 +53,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const ready = mods.filter((m) => READY.has(m.key));
   const pending = mods.filter((m) => !READY.has(m.key));
   const numbered = ready.length > 1;
+  const solfegeConfig = JSON.parse(clientModuleConfig(id, "solfege", moduleContent(lg.modules, "solfege")));
+  if (objs.has("solfege-score")) solfegeConfig.xml = `/api/bai-hoc/${encodeURIComponent(id)}/mo-dun/solfege/xml/ban-nhac`;
 
   return (
     <main className="wide lesson-page">
@@ -91,7 +93,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           {m.key === "lesson" && (lesson.hasXml ? <LessonPlayer lesson={lesson} /> : <p className="muted">Bài này chưa có file MusicXML.</p>)}
           {m.key === "note" && (content ? <p className="lesson-content">{content}</p> : <p className="muted">Chưa có ghi chú.</p>)}
           {m.key === "whiteboard" && <Whiteboard />}
-          {m.key === "solfege" && <SolfegeTrainer config={JSON.parse(clientModuleConfig(id, "solfege", moduleContent(lg.modules, "solfege")))} />}
+          {m.key === "solfege" && <SolfegeTrainer config={solfegeConfig} />}
         </section>
       ))}
       {ready.length === 0 && <p className="muted">Bài này chưa bật phần nào chạy được trên web mới.</p>}

@@ -1,6 +1,9 @@
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
-import * as schema from "./schema";
+import * as baseSchema from "./schema";
+import * as libSchema from "./library-schema";
+
+const schema = { ...baseSchema, ...libSchema };
 
 export { schema };
 export type Db = ReturnType<typeof createDb>["db"];
@@ -21,3 +24,5 @@ export function createDb(url = process.env.DATABASE_URL) {
   } else throw new Error("Thiếu cấu hình CSDL: đặt DATABASE_URL hoặc DB_HOST/DB_USER/DB_PASSWORD/DB_NAME");
   return { db: drizzle(pool, { schema, mode: "default" }), pool };
 }
+export * as librarySchema from "./library-schema";
+export { LIBRARY_DDL } from "./library-ddl";

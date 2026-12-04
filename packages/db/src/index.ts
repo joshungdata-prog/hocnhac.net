@@ -14,7 +14,8 @@ export function createDb(url = process.env.DATABASE_URL) {
   const e = process.env;
   const base = { connectionLimit: 5, charset: "utf8mb4" } as const;
   let pool: mysql.Pool;
-  if (url) pool = mysql.createPool({ uri: url, ...base });
+  // Bỏ qua DATABASE_URL không phải dạng mysql://… (ví dụ hosting tự điền "localhost").
+  if (url && /^mysql:\/\//i.test(url)) pool = mysql.createPool({ uri: url, ...base });
   else if (e.DB_USER && e.DB_NAME) {
     pool = mysql.createPool({ host: e.DB_HOST || "localhost", port: Number(e.DB_PORT || 3306), user: e.DB_USER, password: e.DB_PASSWORD ?? "", database: e.DB_NAME, ...base });
   } else throw new Error("Thiếu cấu hình CSDL: đặt DATABASE_URL hoặc DB_HOST/DB_USER/DB_PASSWORD/DB_NAME");

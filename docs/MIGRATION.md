@@ -4,7 +4,7 @@ Dữ liệu thật chỉ xử lý trên máy/staging được chủ dự án cho
 
 ```bash
 npm ci
-cp .env.example .env.local          # điền DATABASE_URL (MySQL/MariaDB), SESSION_SECRET
+cp .env.example .env.local          # điền DB_* (hoặc DATABASE_URL=mysql://…), SESSION_SECRET
 export $(grep -v '^#' .env.local | xargs)
 npm run db:push                     # tạo/cập nhật bảng theo packages/db/src/schema.ts
 npm run migrate:dry -- --data /đường/dẫn/data --report ./migration-reports

@@ -23,12 +23,18 @@ export async function runLibraryDdl(exec: Exec) {
     try {
       await exec(stmt);
     } catch (e) {
-      const code = (e as { code?: string; errno?: number }).code;
-      const errno = (e as { errno?: number }).errno;
-      if (code === "ER_DUP_KEYNAME" || errno === 1061) continue;
+      if (isDuplicateIndex(e)) continue;
       throw e;
     }
   }
+}
+
+/** Lỗi "chỉ mục đã có" (1061). Drizzle bọc lỗi mysql2 trong "Failed query", mã nằm ở cause. */
+export function isDuplicateIndex(e: unknown): boolean {
+  for (let cur = e as { code?: string; errno?: number; cause?: unknown } | undefined, n = 0; cur && n < 5; cur = cur.cause as typeof cur, n++) {
+    if (cur.code === "ER_DUP_KEYNAME" || cur.errno === 1061) return true;
+  }
+  return false;
 }
 
 export function ensureLibrarySchema(): Promise<void> {

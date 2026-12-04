@@ -219,3 +219,14 @@ main.wide { max-width: 1200px; }
   .up-row > button { grid-column: 1 / -1; justify-self: start; }
   .mlib-head-actions { margin-left: 0; }
 }
+/* Media Library: tác phẩm */
+.mlib-form { padding: 12px 14px; margin: 0 0 12px; }
+.mlib-form .field:first-child { margin-top: 0; }
+.mlib-form input, .mlib .mini-input { padding: 7px 10px; font-size: 15px; }
+.mlib .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 12px; }
+.mlib .h-sub { font-size: 16px; margin: 16px 0 8px; }
+.arr-card { padding: 10px 12px; margin-bottom: 10px; }
+.arr-assets, .pick-list { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
+.arr-assets li, .pick-list li { padding: 3px 0; }
+.mlib .linkish { background: transparent; color: var(--accent); padding: 0; font-size: inherit; text-align: left; }
+.mlib .mini-input { margin-top: 6px; }

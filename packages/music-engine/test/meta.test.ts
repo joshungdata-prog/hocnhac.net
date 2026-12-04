@@ -31,6 +31,10 @@ describe("scoreMetadata", () => {
     expect(parts[0]).toMatchObject({ id: "P1", instrument: "Voice", staves: 1, voices: [1] });
     expect(parts[1]).toMatchObject({ staves: 2, voices: [1, 5] });
   });
+  it("bè không có tên thì lấy tên nhạc cụ từ instrument-sound", () => {
+    const m = scoreMetadata(`<part-list><score-part id="P1"><part-name></part-name><score-instrument id="i"><instrument-name></instrument-name><instrument-sound>keyboard.piano.grand</instrument-sound></score-instrument></score-part></part-list><part id="P1"></part>`);
+    expect(m.parts[0]).toMatchObject({ name: "Piano 1", instrument: "Piano" });
+  });
   it("chịu được file thiếu thông tin", () => {
     const m = scoreMetadata("<score-partwise/>");
     expect(m).toMatchObject({ title: null, parts: [], measures: 0 });

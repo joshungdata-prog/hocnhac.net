@@ -2,3 +2,5 @@ assets/piano-hand-natural-v54.png
 assets/piano-hand-natural-v55.png
 assets/piano-hand-natural-v54.txt
 assets/piano-hand-natural-v55.txt
+kiem-tra-web-a1aea79d222bbf3667720f10.php
+kiem-tra-bo-code.php

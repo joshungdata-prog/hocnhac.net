@@ -4,6 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { readSession, SESSION_COOKIE } from "@/lib/auth";
 import { loadLessonWithAccess, toPlayerLesson } from "@/lib/lesson";
 import LessonPlayer from "@/components/player/LessonPlayer";
+import { lessonObjects } from "@/lib/library/serve";
+import type { LegacyLesson } from "@/lib/lesson";
 
 export default async function LessonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -23,6 +25,11 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
     );
   }
   const lesson = toPlayerLesson(res.row);
+  // File gắn từ thư viện (soạn bài mới) có thể không có đường dẫn cũ; file thư viện đã vào thùng rác thì coi như không có.
+  const objs = await lessonObjects(id);
+  const lg = res.row.legacy as LegacyLesson;
+  const has = (role: string, path?: string) => objs.has(role) || (!!path && !String(path).startsWith("library:"));
+  Object.assign(lesson, { hasXml: has("score", lg.xml), hasBeat: has("beat", lg.backing), hasVocal: has("vocal", lg.sample) });
   return (
     <main className="wide">
       <p className="crumbs"><Link href="/bai-hoc">← Danh sách bài</Link></p>

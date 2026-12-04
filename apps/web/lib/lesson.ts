@@ -9,6 +9,12 @@ export interface LegacyLesson {
   xml?: string;
   sample?: string;
   backing?: string;
+  pdf?: string;
+  video?: string;
+  content?: string;
+  excerpt?: string;
+  lesson_no?: number | string;
+  modules?: unknown;
   tempo?: number | string;
   tempo_start?: number | string;
   tempo_max?: number | string;
@@ -16,7 +22,7 @@ export interface LegacyLesson {
   course_ids?: string[];
 }
 
-export const MEDIA_KINDS = { xml: "xml", beat: "backing", vocal: "sample" } as const;
+export const MEDIA_KINDS = { xml: "xml", beat: "backing", vocal: "sample", pdf: "pdf" } as const;
 export type MediaKind = keyof typeof MEDIA_KINDS;
 
 export interface LessonForPlayer {
@@ -92,5 +98,5 @@ export async function loadLessonWithAccess(id: string, session: Session) {
   const ctx = await loadAccessContext([id], session.uid);
   const course = lessonAccessCourse(ctx.user, ctx.accessLesson(row), ctx.data);
   if (!course) return { status: "forbidden" as const };
-  return { status: "ok" as const, row, courseId: course };
+  return { status: "ok" as const, row, courseId: course, role: ctx.user?.role ?? "student" };
 }

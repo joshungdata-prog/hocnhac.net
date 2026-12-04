@@ -69,3 +69,63 @@ export function mergeModules(oldMods: ModuleRow[], posted: { key: string; enable
   }
   return merged.map((m, i) => ({ ...m, order: i + 1 }));
 }
+
+/** moduleOrder() của front.js: module đang bật theo thứ tự, bỏ "refine"; bài chưa có danh sách dùng video, lesson, review. */
+export function lessonModuleOrder(v: unknown): { key: string; name: string; icon: string }[] {
+  const mods = cleanModules(v);
+  const list = mods.length ? mods.filter((m) => m.enabled) : cleanModules([{ key: "video", enabled: true }, { key: "lesson", enabled: true }, { key: "review", enabled: true }]);
+  return list.filter((m) => m.key !== "refine").map(({ key, name, icon }) => ({ key, name, icon }));
+}
+
+/**
+ * Video mẫu: chỉ nhúng YouTube (youtu.be, youtube.com/watch, /embed, /shorts) qua youtube-nocookie;
+ * file video trực tiếp (https, .mp4/.webm/.mov) phát bằng thẻ video; còn lại chỉ hiện liên kết.
+ */
+export function videoSource(url: string): { kind: "youtube" | "file" | "link"; src: string } | null {
+  const raw = String(url ?? "").trim();
+  if (!raw) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const host = u.hostname.replace(/^www\.|^m\./, "");
+  let id = "";
+  if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    id = u.searchParams.get("v") ?? "";
+    const m = u.pathname.match(/^\/(embed|shorts|live)\/([^/?#]+)/);
+    if (!id && m) id = m[2];
+  }
+  if (id && /^[A-Za-z0-9_-]{6,20}$/.test(id)) return { kind: "youtube", src: `https://www.youtube-nocookie.com/embed/${id}` };
+  if (u.protocol === "https:" && /\.(mp4|webm|mov|m4v)$/i.test(u.pathname)) return { kind: "file", src: u.href };
+  return { kind: "link", src: u.href };
+}
+
+/** Google Drive: link xem file → link nhúng /preview (googleDrivePreview của front.js). */
+export function drivePreview(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.hostname !== "drive.google.com") return null;
+    const m = u.pathname.match(/\/file\/d\/([^/]+)/);
+    const id = m?.[1] ?? u.searchParams.get("id");
+    return id && /^[A-Za-z0-9_-]+$/.test(id) ? `https://drive.google.com/file/d/${id}/preview` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Nội dung/ghi chú cũ có thể là HTML: chỉ lấy chữ (giữ xuống dòng), không chạy mã. */
+export function htmlToText(html: string): string {
+  return String(html ?? "")
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|blockquote)>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

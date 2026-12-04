@@ -319,3 +319,27 @@ main.wide { max-width: 1200px; }
 .ed-trash-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid #fec84b; border-radius: 10px; background: color-mix(in srgb, #fec84b 14%, transparent); margin: 8px 0; font-size: 14px; }
 a.ed-ghost { display: inline-block; text-decoration: none; font-size: 14px; }
 .ed-course-info > .ed-badge { align-self: flex-start; margin-left: 0; }
+
+/* Trang bài học theo module */
+.lesson-head { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; }
+.lesson-no { color: var(--accent); font-weight: 600; font-size: 13px; letter-spacing: .02em; }
+.lesson-head .lesson-title { margin: 2px 0 6px; }
+.lesson-excerpt { margin: 0 0 8px; color: var(--muted); white-space: pre-line; }
+.lesson-toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lesson-toc a { text-decoration: none; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.lesson-toc a b { background: var(--accent); color: #fff; border-radius: 999px; width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: 12px; }
+.lesson-mod { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 0 0 14px; scroll-margin-top: 12px; }
+.lesson-mod-title { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.lesson-mod-title .num { background: var(--accent); color: #fff; border-radius: 10px; min-width: 32px; height: 32px; display: grid; place-items: center; font-weight: 700; }
+.lesson-mod-title h2 { font-size: 18px; margin: 0; }
+.lesson-mod-title small { color: var(--muted); }
+.lesson-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .lesson-guide { grid-template-columns: 1fr; } }
+.lesson-video iframe, .lesson-video video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #000; }
+.lesson-pdf iframe { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.lesson-content { grid-column: 1 / -1; white-space: pre-line; margin: 0; }
+.lesson-pending { border: 1px dashed var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+.wb-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.wb-tools button { width: auto; margin: 0; padding: 6px 12px; font-size: 14px; background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.wb-tools button.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.wb-canvas { display: block; width: 100%; height: 360px; border: 1px solid var(--line); border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }

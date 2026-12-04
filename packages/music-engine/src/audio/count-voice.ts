@@ -111,7 +111,8 @@ export class CountVoice {
       }
       if (!ok) continue;
       if (need <= 1) return { suffix, rate: 1 };
-      fallback = { suffix, rate: Math.min(1.12, need) };
+      // Không tăng tốc (đổi cao độ làm giọng khác đi): dùng bản nhanh nhất, chữ dài sẽ được cắt gọn.
+      fallback = { suffix, rate: 1 };
     }
     return fallback;
   }
@@ -123,7 +124,7 @@ export class CountVoice {
   /** Đọc một số (1…16) hoặc "and" lúc `when` bằng bản nói đã chọn. */
   say(
     when: number, word: number | "and", variant: { suffix: string; rate: number }, gain = 1,
-    destination: AudioNode = this.ctx.destination,
+    maxDur = Infinity, destination: AudioNode = this.ctx.destination,
   ): SoundHandle | null {
     const w = CountVoice.wordFor(word);
     const buffer = this.buffers.get(w + variant.suffix) ?? this.buffers.get(w);
@@ -132,9 +133,10 @@ export class CountVoice {
     const g = this.ctx.createGain();
     src.buffer = buffer;
     src.playbackRate.value = variant.rate;
-    const dur = buffer.duration / variant.rate;
+    // Chữ dài hơn khoảng của nó thì cắt gọn (vuốt nhỏ) ngay trước chữ kế tiếp, không chồng tiếng.
+    const dur = Math.min(buffer.duration / variant.rate, Math.max(0.08, maxDur));
     g.gain.setValueAtTime(gain, when);
-    g.gain.setValueAtTime(gain, when + Math.max(0, dur - 0.015));
+    g.gain.setValueAtTime(gain, when + Math.max(0, dur - 0.03));
     g.gain.linearRampToValueAtTime(0, when + dur);
     src.connect(g);
     g.connect(destination);

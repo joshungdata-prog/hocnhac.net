@@ -215,7 +215,8 @@ function hopBall(
   if (layout.measures[next.measure]?.system !== system) return ball;
   for (let k = i; k < j; k++) if (!isContinuous(tl, steps[k], steps[k + 1])) return ball;
   const to = layout.notes.get(nextId);
-  if (!to || to.x < ball.x) return ball;
+  // Không nảy ngược lại, hay khi viên bi còn đứng ở dòng trên (nốt ngân qua dòng).
+  if (!to || to.x < ball.x || Math.abs(to.y - ball.y) > 120) return ball;
   let k = i;
   while (k > 0 && idOf(steps[k - 1]) === id) k--;
   const gap = next.playTick - steps[k].playTick;

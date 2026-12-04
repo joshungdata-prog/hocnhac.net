@@ -86,14 +86,13 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
 
   // 2. Bước con trỏ + nốt đang vang của từng làn (bè trên khuông) tại mỗi bước.
   const steps = [...stepMap.values()].sort((a, b) => a.playTick - b.playTick);
-  const byId = new Map(score.notes.map((n) => [n.id, n]));
   const laneKey = (n: { part: number; staff: number; voice: string }) => `${n.part}:${n.staff}:${n.voice}`;
   const laneMap = new Map<string, Lane>();
   for (const n of notes) if (!n.grace && !laneMap.has(laneKey(n))) laneMap.set(laneKey(n), { part: n.part, staff: n.staff, voice: n.voice });
   const lanes = [...laneMap.values()].sort((a, b) => a.part - b.part || a.staff - b.staff || a.voice.localeCompare(b.voice, undefined, { numeric: true }));
 
   /** Nốt cao nhất đang vang của một nhóm nốt tại mỗi bước (đầu nốt nối nếu có). */
-  const sounding = (group: PlayNote[], same: (w: { part: number; staff: number; voice: string }) => boolean) => {
+  const sounding = (group: PlayNote[]) => {
     const out: (number | null)[] = [];
     let k = 0;
     for (const step of steps) {
@@ -107,25 +106,16 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
         out.push(null);
         continue;
       }
-      // Nốt nối: viên bi chuyển sang đầu nốt được nối (vị trí đang thấy trên bản nhạc).
-      const cont = step.noteIds.map((id) => byId.get(id)).find(
-        (w) => w && w.tieStop && same(w) && w.midi === best!.midi,
-      );
-      out.push(cont ? cont.id : best.noteId);
+      // Nốt nối (ngân) không phát âm: viên bi đứng yên trên nốt đầu cho tới nốt mới.
+      out.push(best.noteId);
     }
     return out;
   };
 
   const mel = opts.melody ?? { part: 0, staff: 0 };
-  const melody = sounding(
-    notes.filter((n) => n.part === mel.part && n.staff === mel.staff && !n.grace),
-    (w) => w.part === mel.part && w.staff === mel.staff,
-  );
+  const melody = sounding(notes.filter((n) => n.part === mel.part && n.staff === mel.staff && !n.grace));
   const perLane = lanes.map((ln) =>
-    sounding(
-      notes.filter((n) => !n.grace && n.part === ln.part && n.staff === ln.staff && n.voice === ln.voice),
-      (w) => w.part === ln.part && w.staff === ln.staff && w.voice === ln.voice,
-    ),
+    sounding(notes.filter((n) => !n.grace && n.part === ln.part && n.staff === ln.staff && n.voice === ln.voice)),
   );
   steps.forEach((step, i) => {
     step.melodyNoteId = melody[i];

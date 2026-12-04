@@ -190,8 +190,6 @@ describe("giọng đếm một tốc độ", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(v.chooseVariant([{ word: "one", slot: 0.5 }, { word: "and", slot: 0.4 }])).toEqual({ suffix: "", rate: 1 });
     expect(v.chooseVariant([{ word: "one", slot: 0.5 }, { word: "and", slot: 0.23 }])).toEqual({ suffix: "-veryfast", rate: 1 });
-    const fast = v.chooseVariant([{ word: "and", slot: 0.1 }])!;
-    expect(fast.suffix).toBe("-ultrafast");
-    expect(fast.rate).toBeCloseTo(1.12);
+    expect(v.chooseVariant([{ word: "and", slot: 0.1 }])).toEqual({ suffix: "-ultrafast", rate: 1 });
   });
 });

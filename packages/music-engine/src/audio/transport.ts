@@ -191,11 +191,15 @@ export class Transport {
       const nextAt = i + 1 < plan.hits.length ? start + plan.hits[i + 1].offset * unitSec : deadline;
       return { at, h, word: h.subdivision ? "and" : h.number ? CountVoice.wordFor(h.number) : "", slot: nextAt - at - 0.015 };
     });
-    const variant = voice?.chooseVariant(words.filter((w) => w.word)) ?? null;
-    for (const { at, h, word } of words) {
+    // Một giọng cho cả 2 ô: chọn bản nói theo ô đếm thứ nhất (đếm số theo phách, nghe rõ nhất)
+    // rồi dùng đúng bản đó cho ô thứ hai, kể cả "and".
+    const firstBar = words.filter((w) => w.word && w.h.offset < plan.beats).map((w) => ({ word: w.word, slot: 0.86 * w.h.span * unitSec }));
+    const variant = voice?.chooseVariant(firstBar) ?? null;
+    for (const { at, h, word, slot } of words) {
       this.countSounds.push(woodClick(this.ctx, at, (h.accent ? 0.18 : 0.13) * level));
       if (!voice || !variant || !word) continue;
-      const r = voice.say(at, h.subdivision ? "and" : h.number!, variant, level * (h.subdivision ? 1.1 : h.accent ? 1.35 : 1.25));
+      const gain = level * (h.subdivision ? 0.9 : 1.05 * (h.accent ? 1.12 : 1));
+      const r = voice.say(at, h.subdivision ? "and" : h.number!, variant, gain, slot);
       if (r) this.countSounds.push(r);
     }
     return total;

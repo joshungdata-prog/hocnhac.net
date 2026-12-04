@@ -131,11 +131,11 @@ export function htmlToText(html: string): string {
 }
 
 /** Module có cấu hình riêng (modules[].content) chứa đường dẫn file; file chỉ phát qua route có kiểm quyền. */
-export const MODULE_FILES: Record<string, readonly string[]> = { solfege: ["xml"], drum: ["xml", "beat"] };
+export const MODULE_FILES: Record<string, readonly string[]> = { solfege: ["xml"], drum: ["xml", "beat"], brass: ["xml", "beat"] };
 /** File module chọn từ thư viện (soạn bài mới) lưu ở lesson_assets với vai trò này; ưu tiên hơn đường dẫn cũ. */
-export const MODULE_FILE_ROLES: Record<string, string> = { "solfege:xml": "solfege-score", "drum:xml": "drum-score", "drum:beat": "drum-beat" };
+export const MODULE_FILE_ROLES: Record<string, string> = { "solfege:xml": "solfege-score", "drum:xml": "drum-score", "drum:beat": "drum-beat", "brass:xml": "brass-score", "brass:beat": "brass-beat" };
 /** Trường file của trang soạn bài ứng với [module, trường trong cấu hình module]. */
-export const MODULE_FILE_FIELDS = { solfegeXml: ["solfege", "xml"], drumXml: ["drum", "xml"], drumBeat: ["drum", "beat"] } as const;
+export const MODULE_FILE_FIELDS = { solfegeXml: ["solfege", "xml"], drumXml: ["drum", "xml"], drumBeat: ["drum", "beat"], brassXml: ["brass", "xml"], brassBeat: ["brass", "beat"] } as const;
 export type ModuleFileField = keyof typeof MODULE_FILE_FIELDS;
 
 /** Cấu hình module đưa xuống trình duyệt, file chọn từ thư viện (lesson_assets) được ưu tiên. */

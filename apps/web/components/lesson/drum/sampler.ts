@@ -31,7 +31,7 @@ export class DrumSampler implements Instrument {
   /** Báo cho phần hình khi một tiếng được hẹn (để mặt trống sáng đúng lúc vang). */
   onScheduled?: (name: DrumKey, when: number) => void;
 
-  constructor(private ctx: AudioContext, private base = "/audio/drum-standard/") {
+  constructor(private ctx: AudioContext, private base = "/audio/drum-standard/", destination: AudioNode = ctx.destination) {
     this.bus = ctx.createGain();
     this.low = ctx.createBiquadFilter();
     this.low.type = "lowshelf";
@@ -42,7 +42,7 @@ export class DrumSampler implements Instrument {
     this.peak.Q.value = 0.7;
     this.bus.connect(this.low);
     this.low.connect(this.peak);
-    this.peak.connect(ctx.destination);
+    this.peak.connect(destination);
   }
 
   load(): Promise<number> {

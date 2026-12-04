@@ -83,6 +83,7 @@ export function parseMusicXmlDocument(doc: Document): Score {
 
   const partNames = new Map<string, string>();
   const partInstruments = new Map<string, NonNullable<Part["instruments"]>>();
+  const partPrograms = new Map<string, number>();
   for (const sp of children(child(root, "part-list"), "score-part")) {
     partNames.set(sp.getAttribute("id") ?? "", text(child(sp, "part-name")));
     const mids = children(sp, "midi-instrument");
@@ -93,13 +94,16 @@ export function parseMusicXmlDocument(doc: Document): Score {
       return { id, name: text(child(si, "instrument-name")), midiUnpitched: Number.isFinite(u) ? u : null };
     });
     if (list.length) partInstruments.set(sp.getAttribute("id") ?? "", list);
+    const prog = num(child(mids[0] ?? null, "midi-program"), NaN);
+    if (Number.isFinite(prog)) partPrograms.set(sp.getAttribute("id") ?? "", prog);
   }
   const partEls = children(root, "part");
   if (!partEls.length) throw new ScoreParseError("MusicXML không có bè nào.");
   const parts: Part[] = partEls.map((p) => {
     const id = p.getAttribute("id") ?? "";
     const instruments = partInstruments.get(id);
-    return { id, name: partNames.get(id) ?? id, staves: 1, ...(instruments ? { instruments } : {}) };
+    const prog = partPrograms.get(id);
+    return { id, name: partNames.get(id) ?? id, staves: 1, ...(instruments ? { instruments } : {}), ...(prog != null ? { midiProgram: prog } : {}) };
   });
   const measuresByPart = partEls.map((p) => children(p, "measure"));
   const measureCount = Math.max(...measuresByPart.map((m) => m.length));
@@ -108,6 +112,7 @@ export function parseMusicXmlDocument(doc: Document): Score {
   // Khóa nhạc và hóa biểu đang dùng của từng khuông, đổi theo <attributes>.
   const clefs: Clef[][] = parts.map(() => []);
   const keys = parts.map(() => 0);
+  const transposes = parts.map(() => 0);
   const clefOf = (pi: number, staff: number): Clef => clefs[pi][staff] ?? (staff === 1 ? { sign: "F", line: 4, octaveChange: 0 } : { sign: "G", line: 2, octaveChange: 0 });
   let timeSig: TimeSignature = { beats: 4, beatType: 4 };
   const measures: Measure[] = [];
@@ -145,6 +150,11 @@ export function parseMusicXmlDocument(doc: Document): Score {
             if (d > 0) divisions[pi] = d;
             const st = num(child(el, "staves"), 0);
             if (st > parts[pi].staves) parts[pi].staves = st;
+            const tr = child(el, "transpose");
+            if (tr) {
+              transposes[pi] = num(child(tr, "chromatic")) + 12 * num(child(tr, "octave-change"));
+              if (parts[pi].transpose === undefined && transposes[pi]) parts[pi].transpose = transposes[pi];
+            }
             const key = child(el, "key");
             if (key && child(key, "fifths")) keys[pi] = Math.max(-7, Math.min(7, num(child(key, "fifths"))));
             for (const c of children(el, "clef")) {
@@ -263,6 +273,7 @@ export function parseMusicXmlDocument(doc: Document): Score {
                 stem: stemDir === "up" || stemDir === "down" ? stemDir : null,
                 beam: beam1 ? text(beam1) || null : null,
                 clef: { ...clefOf(pi, staff) },
+                ...(transposes[pi] && midi !== null ? { transpose: transposes[pi] } : {}),
                 keyFifths: keys[pi],
                 ...(child(el, "unpitched") ? { unpitched: true, instrument: child(el, "instrument")?.getAttribute("id") ?? null, notehead: text(child(el, "notehead")) || null } : {}),
               });

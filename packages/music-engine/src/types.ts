@@ -53,6 +53,10 @@ export interface Part {
   staves: number;
   /** Nhạc cụ khai báo trong part-list (bản trống: mỗi tiếng trống một nhạc cụ). */
   instruments?: { id: string; name: string; midiUnpitched: number | null }[];
+  /** Chuyển giọng của bè (nửa cung, nốt viết → âm thực), lấy theo <transpose> đầu tiên. */
+  transpose?: number;
+  /** Số chương trình General MIDI (1…128) khai báo trong part-list, nếu có. */
+  midiProgram?: number | null;
 }
 
 /** Khóa nhạc của một khuông. */
@@ -108,6 +112,8 @@ export interface Note {
   instrument?: string | null;
   /** Kiểu đầu nốt (x, normal, circle-x…). */
   notehead?: string | null;
+  /** Nhạc cụ chuyển giọng (<transpose>): âm thực = midi (nốt viết) + transpose nửa cung. */
+  transpose?: number;
 }
 
 export interface TempoMark {

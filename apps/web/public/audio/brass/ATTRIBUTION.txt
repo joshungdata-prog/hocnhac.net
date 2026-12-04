@@ -1,0 +1,6 @@
+Tiếng kèn (trumpet, trombone, tuba, french_horn, alto_sax, tenor_sax, clarinet, flute)
+lấy từ FluidR3_GM soundfont (Frank Wen và cộng sự), bản MIDI.js MP3 do gleitz/midi-js-soundfonts chuyển đổi:
+https://github.com/gleitz/midi-js-soundfonts  ·  https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/
+Giấy phép: Creative Commons Attribution 3.0  https://creativecommons.org/licenses/by/3.0/
+Mỗi file <midi>.mp3 là một nốt trong bank gốc, tách ra nguyên vẹn (không chỉnh sửa âm thanh), chỉ giữ tầm âm thường dùng của nhạc cụ.
+Đã dùng trong module Học Kèn bản V10.14F (lesson-modules/brass/THIRD-PARTY.txt).

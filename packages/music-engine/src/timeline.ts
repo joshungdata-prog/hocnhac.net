@@ -72,7 +72,7 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
         continue;
       }
       const pn: PlayNote = {
-        noteId: n.id, part: n.part, staff: n.staff, voice: n.voice, midi: n.midi,
+        noteId: n.id, part: n.part, staff: n.staff, voice: n.voice, midi: n.midi + (n.transpose ?? 0),
         playTick: n.grace ? playTick - PPQ / 16 : playTick,
         durationTicks: n.grace ? PPQ / 16 : n.durationTicks,
         grace: n.grace, occurrenceId: occ.occurrenceId,

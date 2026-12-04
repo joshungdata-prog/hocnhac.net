@@ -124,3 +124,14 @@ describe("cấu hình Học trống đưa xuống trình duyệt", () => {
     expect(moduleFileValue({ beat: "uploads/a/x.exe" }, "drum", "beat")).toBeNull();
   });
 });
+
+describe("cấu hình Học kèn", () => {
+  const mods = [{ key: "brass", enabled: true, content: '{"xml":"uploads/admin/a/tong-pho.musicxml","beat":"uploads/admin/a/beat.mp3","bpm":81,"beat_offset":0,"parts":{"P1":{"instrument":"tuba_bb"}}}' }];
+  it("file đi qua route có kiểm quyền, cấu hình bè giữ nguyên", () => {
+    const cfg = moduleClientConfig("lesson_1", "brass", mods, new Set<string>());
+    expect(cfg.xml).toBe("/api/bai-hoc/lesson_1/mo-dun/brass/xml/tong-pho.musicxml");
+    expect(cfg.beat).toBe("/api/bai-hoc/lesson_1/mo-dun/brass/beat/beat.mp3");
+    expect(cfg.parts).toEqual({ P1: { instrument: "tuba_bb" } });
+    expect(moduleClientConfig("lesson_1", "brass", mods, new Set(["brass-score"])).xml).toBe("/api/bai-hoc/lesson_1/mo-dun/brass/xml/thu-vien");
+  });
+});

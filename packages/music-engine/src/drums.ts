@@ -90,6 +90,8 @@ function byPosition(n: Note): DrumKey {
 
 export interface DrumHit {
   inst: DrumKey;
+  /** Bè chứa nốt (bản hòa tấu có thể có bè trống giữa các bè kèn). */
+  part: number;
   playTick: number;
   noteId: number;
   measure: number;
@@ -128,7 +130,7 @@ export function drumHits(score: Score, tl: Timeline): DrumHit[] {
     if (!m) continue;
     const offset = occ.playTick - m.startTick;
     for (const { n, inst } of byMeasure.get(occ.measure) ?? []) {
-      hits.push({ inst, playTick: n.tick + offset - (n.grace ? PPQ / 16 : 0), noteId: n.id, measure: occ.measure, occurrenceId: occ.occurrenceId, velocity: n.grace ? 60 : 96 });
+      hits.push({ inst, part: n.part, playTick: n.tick + offset - (n.grace ? PPQ / 16 : 0), noteId: n.id, measure: occ.measure, occurrenceId: occ.occurrenceId, velocity: n.grace ? 60 : 96 });
     }
   }
   hits.sort((a, b) => a.playTick - b.playTick || DRUM_GM[a.inst] - DRUM_GM[b.inst]);
@@ -138,7 +140,7 @@ export function drumHits(score: Score, tl: Timeline): DrumHit[] {
 /** Timeline phát trống: các nốt là tiếng gõ, midi = số General MIDI của tiếng trống (để Transport hẹn giờ như piano). */
 export function drumTimeline(tl: Timeline, hits: DrumHit[]): Timeline {
   const notes: PlayNote[] = hits.map((h) => ({
-    noteId: h.noteId, part: 0, staff: 0, voice: "1", midi: DRUM_GM[h.inst], playTick: h.playTick, durationTicks: PPQ / 4, grace: false, occurrenceId: h.occurrenceId,
+    noteId: h.noteId, part: h.part, staff: 0, voice: "1", midi: DRUM_GM[h.inst], playTick: h.playTick, durationTicks: PPQ / 4, grace: false, occurrenceId: h.occurrenceId,
   }));
   return { ...tl, notes };
 }

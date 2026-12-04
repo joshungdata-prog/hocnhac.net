@@ -27,6 +27,8 @@ export const FILE_FIELDS = {
   solfegeXml: { role: "solfege-score", kinds: ["score"], exts: ["xml", "musicxml", "mxl"], label: "Bản nhạc cho Xướng âm (MusicXML)" },
   drumXml: { role: "drum-score", kinds: ["score"], exts: ["xml", "musicxml", "mxl"], label: "Bản trống (MusicXML)" },
   drumBeat: { role: "drum-beat", kinds: ["audio"], exts: null, label: "Nhạc beat cho Học trống" },
+  brassXml: { role: "brass-score", kinds: ["score"], exts: ["xml", "musicxml", "mxl"], label: "Tổng phổ Học kèn (MusicXML)" },
+  brassBeat: { role: "brass-beat", kinds: ["audio"], exts: null, label: "Nhạc beat cho Học kèn" },
 } as const;
 export type FileField = keyof typeof FILE_FIELDS;
 
@@ -167,7 +169,7 @@ export async function lessonForEdit(u: PermUser, id: string) {
       enabled: Number(lg.auto_piano_enabled ?? 0) === 1,
       ...(Object.fromEntries((Object.keys(AUTO_PIANO) as AutoPianoField[]).map((f) => [f, (AUTO_PIANO[f] as readonly string[]).includes(String(lg[`auto_piano_${f}`])) ? String(lg[`auto_piano_${f}`]) : AUTO_PIANO[f][0]])) as Record<AutoPianoField, string>),
     },
-    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? ""), drumXml: String(moduleConfig(lg.modules, "drum")?.xml ?? ""), drumBeat: String(moduleConfig(lg.modules, "drum")?.beat ?? "") },
+    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? ""), drumXml: String(moduleConfig(lg.modules, "drum")?.xml ?? ""), drumBeat: String(moduleConfig(lg.modules, "drum")?.beat ?? ""), brassXml: String(moduleConfig(lg.modules, "brass")?.xml ?? ""), brassBeat: String(moduleConfig(lg.modules, "brass")?.beat ?? "") },
   };
 }
 

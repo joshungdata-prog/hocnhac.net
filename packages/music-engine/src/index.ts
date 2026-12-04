@@ -16,3 +16,7 @@ export { detectPitch, freqToNote, midiToFreq, midiName, tapTempo, metronomeTick,
 export { buildStaffModel, staffPosition, midiToStep, flagCount, typeFromTicks, keySignaturePositions, type StaffModel, type StaffTrack, type StaffEvent } from "./staff";
 export { SOLFEGE_NAMES, solfegeName, solfegeNameOctave, solfegeLanes, demoLane, solfegePitch, matchSungPitch, MicStabilizer, SolfegeGame, INTRO_MS, type SolfegeNote, type SolfegeLane, type ReadingMode, type WrongPolicy, type GamePhase, type GameSound } from "./solfege";
 export { DRUM_GM, GM_DRUM, DRUM_LABELS, DRUM_KEYS, PAD_OF, classifyDrum, drumOf, drumHits, drumTimeline, judgeDrumHit, demoDrumXml, type DrumKey, type DrumHit } from "./drums";
+export {
+  BRASS_PRESETS, BRASS_PROFILES, WOODWIND_KEYS, brassPreset, guessProfile, brassParts, brassFingering, slideFraction, brassSteps, brassPitch, centsOff, BrassGate, demoBrassXml,
+  type BrassPreset, type BrassProfile, type BrassPartConfig, type BrassPartInfo, type BrassStep, type FingeringKind, type GateResult,
+} from "./brass";

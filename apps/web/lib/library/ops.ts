@@ -271,7 +271,7 @@ export async function touchRecent(uid: string, id: string) {
 
 /* ---------- Chia sẻ ---------- */
 
-export type ShareTarget = { type: "asset" | "folder" | "library"; id: string };
+export type ShareTarget = { type: "asset" | "folder" | "library" | "collection"; id: string };
 const toPermShare = (r: typeof schema.resourceShares.$inferSelect): PermShare => ({
   resourceType: r.resourceType as PermShare["resourceType"], resourceId: r.resourceId, granteeType: r.granteeType as PermShare["granteeType"], granteeId: r.granteeId, flags: r.flags, deny: !!r.deny,
 });
@@ -283,6 +283,11 @@ async function shareGate(u: PermUser, t: ShareTarget, flags: number) {
   if (t.type === "asset") {
     const { a, pc } = await assetWithCtx(t.id);
     if (!canGrant(u, pc.resource(a), pc.shares, flags)) throw new LibError(403, "Bạn không thể chia sẻ quyền mình không có.");
+    return;
+  }
+  if (t.type === "collection") {
+    const [c] = await db.select().from(schema.collections).where(eq(schema.collections.id, t.id));
+    if (!c || c.ownerId !== u.id) throw new LibError(403, "Chỉ chủ bộ sách chia sẻ được.");
     return;
   }
   if (t.type === "library") {

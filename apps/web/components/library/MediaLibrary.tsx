@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ScorePreview from "./ScorePreview";
 import ShareDialog from "./ShareDialog";
 import WorksView from "./WorksView";
+import CollectionsView from "./CollectionsView";
 import { api, uploadFile } from "./uploader";
 
 interface Lib { id: string; kind: string; name: string; ownerName: string | null; mine: boolean }
@@ -21,7 +22,7 @@ type Detail = Omit<Item, "lessons"> & {
 };
 interface WorkInfo { work: { id: string; title: string; composer: string | null } | null; arrangement: { id: string; name: string } | null; suggestions: { id: string; title: string; composer: string | null }[] }
 interface Upload { key: string; name: string; size: number; sent: number; state: "wait" | "up" | "done" | "error"; msg?: string; assetId?: string }
-type ShareTarget = { type: "asset" | "folder" | "library"; id: string; name: string };
+type ShareTarget = { type: "asset" | "folder" | "library" | "collection"; id: string; name: string };
 
 const KINDS: [string, string][] = [["", "Mọi loại"], ["score", "Bản nhạc"], ["pdf", "PDF"], ["audio", "Âm thanh"], ["video", "Video"], ["image", "Hình ảnh"], ["midi", "MIDI"], ["document", "Tài liệu"]];
 const KIND_ICON: Record<string, string> = { score: "♫", pdf: "📄", audio: "🔊", video: "🎬", image: "🖼", midi: "🎹", document: "📃", other: "📦" };
@@ -237,6 +238,7 @@ export default function MediaLibrary({ role }: { role: string }) {
         <NavItem depth={0} active={scope === "mine"} icon="🟢" label="Của tôi" onClick={() => go("mine")} />
         <NavItem depth={0} active={scope === "shared"} icon="🟣" label="Được chia sẻ" onClick={() => go("shared")} />
         <NavItem depth={0} active={scope === "works"} icon="🎼" label="Tác phẩm" onClick={() => go("works")} />
+        <NavItem depth={0} active={scope === "collections"} icon="📚" label="Bộ sách & tuyển tập" onClick={() => go("collections")} />
         <NavItem depth={0} active={scope === "favorites"} icon="★" label="Yêu thích" onClick={() => go("favorites")} />
         <NavItem depth={0} active={scope === "recent"} icon="🕘" label="Gần đây" onClick={() => go("recent")} />
         <NavItem depth={0} active={scope === "review"} icon="⚪" label={`Chờ phân loại${tree?.counts.review ? ` (${tree.counts.review})` : ""}`} onClick={() => go("review")} />
@@ -280,7 +282,9 @@ export default function MediaLibrary({ role }: { role: string }) {
             )}
           </div>
         )}
-        {scope === "works" ? <WorksView q={qDebounced} bump={bump} onOpenAsset={(id) => setSel(id)} /> : (<>
+        {scope === "works" ? <WorksView q={qDebounced} bump={bump} onOpenAsset={(id) => setSel(id)} /> : scope === "collections" ? (
+          <CollectionsView bump={bump} onOpenAsset={(id) => setSel(id)} onShare={(t) => setShareTarget(t)} />
+        ) : (<>
         <div className="mlib-head">
           <h1>{scopeTitle}</h1>
           <span className="muted small">{loading ? "Đang tải…" : data ? `${data.total} tài nguyên` : ""}</span>

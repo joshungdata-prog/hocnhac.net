@@ -15,20 +15,30 @@ const FIELDS: { key: FileField; label: string; kind: string; exts: readonly stri
 ];
 
 interface Course { id: string; name: string }
+interface Mod { key: string; name: string; icon: string; enabled: boolean; order: number }
+type AutoPiano = { enabled: boolean; style: string; level: string; melody: string; left: string; form: string };
+const AP_OPTIONS: { key: Exclude<keyof AutoPiano, "enabled">; label: string; opts: [string, string][] }[] = [
+  { key: "style", label: "Kiểu đệm", opts: [["mixed", "Hỗn hợp, tự đổi theo câu/đoạn"], ["ballad", "Ballad"], ["pop", "Pop"], ["folk", "Folk / Dân ca"], ["rumba", "Rumba"], ["waltz", "Waltz"], ["slowrock", "Slow Rock"], ["block", "Hợp âm cơ bản"]] },
+  { key: "level", label: "Trình độ", opts: [["basic", "Cơ bản"], ["intermediate", "Trung bình"], ["advanced", "Nâng cao"]] },
+  { key: "melody", label: "Giai điệu gốc", opts: [["separate", "Giữ nguyên khuông Melody"], ["right", "Melody ở tay phải (đang phát triển)"]] },
+  { key: "left", label: "Tay trái", opts: [["root", "Bass đơn"], ["octave", "Bass quãng tám"], ["arpeggio", "Bass rải"]] },
+  { key: "form", label: "Áp dụng", opts: [["vocal", "Đệm cho ca sĩ"], ["solo", "Solo Piano (thử nghiệm)"], ["both", "Cả hai (thử nghiệm)"]] },
+];
 interface FileRef { assetId: string; title: string; ext: string | null; pinned?: boolean }
 interface Lesson {
   id: string; title: string; lessonCode: string; level: string; accessType: string; price: number; approvalStatus: string; commercialStatus: string;
   guestPreview: boolean; previewStart: number; previewEnd: number; showHome: boolean; excerpt: string; content: string; video: string;
   tempo: number; showMeasureNumbers: boolean; accuracy: number; catalogAuthor: string; catalogSinger: string; lessonNo: number;
   primaryCourseId: string; order: number; courseIds: string[]; files: Partial<Record<FileField, FileRef | null>>;
-  allowedModules: string[] | null; legacyFiles: Record<FileField, string>;
+  allowedModules: string[] | null; legacyFiles: Record<FileField, string>; modules: Mod[]; autoPiano: AutoPiano;
 }
 
 const BLANK: Lesson = {
   id: "", title: "", lessonCode: "", level: "", accessType: "private", price: 0, approvalStatus: "", commercialStatus: "", guestPreview: false,
   previewStart: 1, previewEnd: 8, showHome: false, excerpt: "", content: "", video: "", tempo: 60, showMeasureNumbers: false, accuracy: 90,
   catalogAuthor: "", catalogSinger: "", lessonNo: 1, primaryCourseId: "", order: 1, courseIds: [], files: {}, allowedModules: null,
-  legacyFiles: { xml: "", backing: "", sample: "", pdf: "" },
+  legacyFiles: { xml: "", backing: "", sample: "", pdf: "" }, modules: [],
+  autoPiano: { enabled: false, style: "mixed", level: "basic", melody: "separate", left: "root", form: "vocal" },
 };
 const STATUS: Record<string, [string, string]> = { approved: ["Đã duyệt", "ok"], pending: ["Chờ duyệt", "warn"], rejected: ["Bị trả lại", "bad"] };
 
@@ -85,7 +95,11 @@ export default function LessonEditor({ id, role }: { id: string | null; role: st
     setBusy(true);
     setMsg(null);
     try {
-      const body = { ...l, files: changed, allowedModules: undefined, legacyFiles: undefined };
+      const body = {
+        ...l, files: changed, allowedModules: undefined, legacyFiles: undefined,
+        modules: l.modules.length ? l.modules.map((m) => ({ key: m.key, enabled: m.enabled })) : undefined,
+        autoPiano: admin ? l.autoPiano : undefined,
+      };
       const r = id
         ? await api<{ id: string; approvalStatus: string }>(`/api/soan-bai/${encodeURIComponent(id)}`, "PUT", body)
         : await api<{ id: string; approvalStatus: string }>("/api/soan-bai", "POST", body);
@@ -239,8 +253,44 @@ export default function LessonEditor({ id, role }: { id: string | null; role: st
         <section className="ed-card">
           <h2>Nội dung bài</h2>
           <textarea rows={8} value={l.content} disabled={!canModule("note")} onChange={(e) => set("content", e.target.value)} aria-label="Nội dung bài" placeholder="Hướng dẫn, ghi chú cho học viên…" />
-          <p className="muted small">Các module (Video mẫu, Bài học, Hoàn thiện…) và cấu hình đệm piano tự động của bài được giữ nguyên; phần sửa module sẽ làm ở bước sau.</p>
         </section>
+
+        <section className="ed-card">
+          <h2>Các phần của bài (module)</h2>
+          <p className="muted small">Bật phần học viên được dùng và sắp xếp thứ tự hiện trong bài.{!admin && " Phần Admin chưa mở cho bạn được giữ nguyên."}</p>
+          {l.modules.length === 0 ? <p className="muted small">Bài mới sẽ dùng bộ module mặc định.</p> : (
+            <ul className="ed-mods">
+              {l.modules.map((m, i) => (
+                <li key={m.key} className={m.enabled ? "" : "off"}>
+                  <label className="ed-check"><input type="checkbox" checked={m.enabled} onChange={(e) => set("modules", l.modules.map((x) => (x.key === m.key ? { ...x, enabled: e.target.checked } : x)))} /> <span aria-hidden>{m.icon}</span> {m.name}</label>
+                  <span className="ed-actions">
+                    <button type="button" className="ed-ghost" disabled={i === 0} aria-label={`Đưa ${m.name} lên`} onClick={() => { const a = [...l.modules]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; set("modules", a); }}>↑</button>
+                    <button type="button" className="ed-ghost" disabled={i === l.modules.length - 1} aria-label={`Đưa ${m.name} xuống`} onClick={() => { const a = [...l.modules]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; set("modules", a); }}>↓</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {admin && (
+          <section className="ed-card">
+            <h2>🎹 Đệm piano tự động</h2>
+            <label className="ed-check"><input type="checkbox" checked={l.autoPiano.enabled} onChange={(e) => set("autoPiano", { ...l.autoPiano, enabled: e.target.checked })} /> Cho phép hiện nút tạo đệm ở bài này</label>
+            {l.autoPiano.enabled && (
+              <div className="ed-grid">
+                {AP_OPTIONS.map((o) => (
+                  <Field key={o.key} label={o.label}>
+                    <select value={l.autoPiano[o.key]} onChange={(e) => set("autoPiano", { ...l.autoPiano, [o.key]: e.target.value })}>
+                      {o.opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                    </select>
+                  </Field>
+                ))}
+              </div>
+            )}
+            <p className="muted small">Mặc định tắt. Dùng tốt nhất với MusicXML giai điệu một part; hòa âm tự suy luận chỉ là gợi ý học tập.</p>
+          </section>
+        )}
 
         <div className="ed-savebar">
           {msg && <span className={msg.ok ? "ed-ok" : "err"}>{msg.text}</span>}

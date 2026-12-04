@@ -3,8 +3,9 @@
  * và một đường âm lượng riêng cho mixer. Bè bộ gõ dùng bộ trống Standard của module Học trống.
  * Mẫu tải theo từng nốt khi cần; nốt ngoài tầm có sẵn thì lấy mẫu gần nhất và đổi tốc độ phát.
  */
-import type { BrassPreset, Instrument, PlayNote } from "@hocnhac/music-engine";
+import type { BrassPreset, Instrument, PlayNote, ReadNote } from "@hocnhac/music-engine";
 import { DrumSampler } from "../drum/sampler";
+import type { VoiceReader } from "./reader";
 
 /** Tầm nốt có file mẫu của từng bộ tiếng (khớp thư mục public/audio/brass/<preset>/<midi>.mp3). */
 export const SAMPLE_RANGE: Record<Exclude<BrassPreset, "percussion">, [number, number]> = {
@@ -19,6 +20,8 @@ export class BrassSampler implements Instrument {
   private buses: GainNode[] = [];
   private drums: DrumSampler | null = null;
   readonly output: GainNode;
+  /** Đọc nhạc: khi bật, bè kèn hát tên nốt thay cho tiếng kèn. */
+  reading: { reader: VoiceReader; notes: Map<number, ReadNote>; voices: () => number } | null = null;
   /** Báo khi một nốt được hẹn vang (để phần hình sáng phím/van đúng lúc). */
   onScheduled?: (note: PlayNote, when: number) => void;
 
@@ -82,6 +85,11 @@ export class BrassSampler implements Instrument {
     return Promise.all([...keys].map((k) => this.load(k)));
   }
 
+  /** Đường âm lượng của một bè (để giọng đọc đi qua cùng mixer). */
+  busOf(part: number): AudioNode {
+    return this.buses[part] ?? this.output;
+  }
+
   setPartVolume(part: number, v: number) {
     this.buses[part]?.gain.setTargetAtTime(Math.max(0, v), this.ctx.currentTime, 0.02);
   }
@@ -100,6 +108,11 @@ export class BrassSampler implements Instrument {
     if (note) this.onScheduled?.(note, when);
     if (preset === "percussion") {
       this.drums?.noteAt(midi, when, duration, velocity);
+      return;
+    }
+    const read = this.reading && note ? this.reading.notes.get(note.noteId) : undefined;
+    if (read && this.reading) {
+      this.reading.reader.play({ ...read, midi }, when, Math.max(0.04, duration * 0.95), this.reading.voices(), velocity * 0.8);
       return;
     }
     const { key, rate } = this.anchor(preset, midi);
@@ -150,5 +163,6 @@ export class BrassSampler implements Instrument {
     }
     this.voices.clear();
     this.drums?.stopAll();
+    this.reading?.reader.stopAll();
   }
 }

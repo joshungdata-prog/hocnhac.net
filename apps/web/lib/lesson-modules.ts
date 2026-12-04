@@ -198,3 +198,86 @@ export function clientModuleConfig(lessonId: string, key: string, content: Legac
   }
   return JSON.stringify(out);
 }
+
+/** Cấu hình bè Học kèn mà trang soạn bài sửa được (phần còn lại của cấu hình cũ giữ nguyên). */
+export interface BrassPartEdit {
+  visible: boolean;
+  preset: string;
+  instrument: string;
+  fingering_basis: "" | "written" | "sounding";
+  fingering_note: string;
+  fingerings: Record<string, string>;
+}
+export interface BrassEdit {
+  intro: string;
+  parts: Record<string, BrassPartEdit>;
+}
+export const BRASS_PRESET_KEYS = ["trumpet", "trombone", "tuba", "french_horn", "alto_sax", "tenor_sax", "clarinet", "flute", "percussion"] as const;
+export const BRASS_PROFILE_KEYS = ["trumpet_bb", "trombone", "helicon_bb", "tuba_bb", "baritone_bc", "baritone_tc", "alto_sax", "baritone_sax", "clarinet_boehm", "clarinet_german", "custom"] as const;
+
+const clip = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+
+/** Đọc cấu hình bè đang lưu để hiện trong trang soạn bài. */
+export function brassEditOf(modules: unknown): BrassEdit {
+  const c = moduleConfig(modules, "brass") ?? {};
+  return cleanBrassEdit({ intro: c.intro, parts: c.parts });
+}
+
+/** Làm sạch cấu hình bè gửi lên: chỉ giữ trường biết, giới hạn độ dài, bỏ id bè lạ. */
+export function cleanBrassEdit(v: unknown): BrassEdit {
+  const o = (v && typeof v === "object" ? v : {}) as { intro?: unknown; parts?: unknown };
+  const parts: Record<string, BrassPartEdit> = {};
+  const src = o.parts && typeof o.parts === "object" && !Array.isArray(o.parts) ? (o.parts as Record<string, unknown>) : {};
+  for (const [id, raw] of Object.entries(src).slice(0, 64)) {
+    if (!/^[\w.:-]{1,64}$/.test(id) || !raw || typeof raw !== "object") continue;
+    const p = raw as Record<string, unknown>;
+    const fingerings: Record<string, string> = {};
+    const fm = p.fingerings && typeof p.fingerings === "object" && !Array.isArray(p.fingerings) ? (p.fingerings as Record<string, unknown>) : {};
+    for (const [m, val] of Object.entries(fm).slice(0, 128)) {
+      const n = Number(m);
+      const s = clip(val, 12);
+      if (Number.isInteger(n) && n >= 0 && n <= 127 && s) fingerings[String(n)] = s;
+    }
+    const preset = String(p.preset ?? "");
+    const instrument = String(p.instrument ?? "");
+    const basis = String(p.fingering_basis ?? "");
+    parts[id] = {
+      visible: p.visible !== false,
+      preset: (BRASS_PRESET_KEYS as readonly string[]).includes(preset) ? preset : "",
+      instrument: (BRASS_PROFILE_KEYS as readonly string[]).includes(instrument) ? instrument : "",
+      fingering_basis: basis === "written" || basis === "sounding" ? basis : "",
+      fingering_note: clip(p.fingering_note, 200),
+      fingerings,
+    };
+  }
+  return { intro: clip(o.intro, 2000), parts };
+}
+
+/** Ghi cấu hình bè vào modules[].content của Học kèn, giữ nguyên file và các trường cũ khác (ảnh, video…). */
+export function setBrassEdit(modules: ModuleRow[], edit: BrassEdit): ModuleRow[] {
+  const list = modules.some((m) => m.key === "brass") ? modules : [...modules, { key: "brass", name: CATALOG.get("brass")?.name ?? "brass", icon: CATALOG.get("brass")?.icon ?? "", enabled: false, order: modules.length + 1 }];
+  return list.map((m) => {
+    if (m.key !== "brass") return m;
+    const c: Legacy = { ...(moduleConfig([m], "brass") ?? {}) };
+    const oldParts = (c.parts && typeof c.parts === "object" ? c.parts : {}) as Record<string, Legacy>;
+    const parts: Record<string, Legacy> = {};
+    for (const [id, p] of Object.entries(edit.parts)) {
+      const keep: Legacy = { ...(oldParts[id] ?? {}) };
+      const out: Legacy = { ...keep, visible: p.visible };
+      for (const k of ["preset", "instrument", "fingering_basis", "fingering_note"] as const) {
+        if (p[k]) out[k] = p[k];
+        else delete out[k];
+      }
+      if (Object.keys(p.fingerings).length) out.fingerings = p.fingerings;
+      else delete out.fingerings;
+      parts[id] = out;
+    }
+    // Bè có trong cấu hình cũ mà không gửi lên (ví dụ đổi tổng phổ): giữ nguyên.
+    for (const [id, p] of Object.entries(oldParts)) if (!(id in parts)) parts[id] = p;
+    if (Object.keys(parts).length) c.parts = parts;
+    else delete c.parts;
+    if (edit.intro) c.intro = edit.intro;
+    else delete c.intro;
+    return { ...m, content: Object.keys(c).length ? JSON.stringify(c) : "" };
+  });
+}

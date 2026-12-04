@@ -313,6 +313,10 @@ main.wide { max-width: 1200px; }
 .ed-lessons li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 0; border-top: 1px solid var(--line); }
 .ed-lessons .t { font-weight: 500; }
 .ed-mods { list-style: none; padding: 0; margin: 0; }
+.ed-brass { display: grid; gap: 8px; }
+.ed-brass-part { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--bg); }
+.ed-brass-part summary { cursor: pointer; padding: 4px 0; }
+.ed-brass-part[open] summary { margin-bottom: 4px; }
 .ed-mods li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
 .ed-mods li .ed-check { margin: 0; }
 .ed-mods li.off .ed-check { color: var(--muted); }

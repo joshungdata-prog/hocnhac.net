@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/components/library/uploader";
+import type { BrassEdit } from "@/lib/lesson-modules";
 import AssetPicker, { type PickedAsset } from "./AssetPicker";
+import BrassPartsEditor from "./BrassPartsEditor";
 
 type FileField = "xml" | "backing" | "sample" | "pdf" | "solfegeXml" | "drumXml" | "drumBeat" | "brassXml" | "brassBeat";
 const FIELDS: { key: FileField; label: string; kind: string; exts: readonly string[] | null; module: string; hint: string }[] = [
@@ -35,7 +37,7 @@ interface Lesson {
   guestPreview: boolean; previewStart: number; previewEnd: number; showHome: boolean; excerpt: string; content: string; video: string;
   tempo: number; showMeasureNumbers: boolean; accuracy: number; catalogAuthor: string; catalogSinger: string; lessonNo: number;
   primaryCourseId: string; order: number; courseIds: string[]; files: Partial<Record<FileField, FileRef | null>>;
-  allowedModules: string[] | null; legacyFiles: Record<FileField, string>; modules: Mod[]; autoPiano: AutoPiano; deletedAt?: string | null; canDelete?: boolean;
+  allowedModules: string[] | null; legacyFiles: Record<FileField, string>; modules: Mod[]; autoPiano: AutoPiano; brass: BrassEdit; deletedAt?: string | null; canDelete?: boolean;
 }
 
 const BLANK: Lesson = {
@@ -44,6 +46,7 @@ const BLANK: Lesson = {
   catalogAuthor: "", catalogSinger: "", lessonNo: 1, primaryCourseId: "", order: 1, courseIds: [], files: {}, allowedModules: null,
   legacyFiles: { xml: "", backing: "", sample: "", pdf: "", solfegeXml: "", drumXml: "", drumBeat: "", brassXml: "", brassBeat: "" }, modules: [],
   autoPiano: { enabled: false, style: "mixed", level: "basic", melody: "separate", left: "root", form: "vocal" },
+  brass: { intro: "", parts: {} },
 };
 const STATUS: Record<string, [string, string]> = { approved: ["Đã duyệt", "ok"], pending: ["Chờ duyệt", "warn"], rejected: ["Bị trả lại", "bad"] };
 
@@ -104,6 +107,7 @@ export default function LessonEditor({ id, role }: { id: string | null; role: st
         ...l, files: changed, allowedModules: undefined, legacyFiles: undefined,
         modules: l.modules.length ? l.modules.map((m) => ({ key: m.key, enabled: m.enabled })) : undefined,
         autoPiano: admin ? l.autoPiano : undefined,
+        brass: canModule("brass") ? l.brass : undefined,
       };
       const r = id
         ? await api<{ id: string; approvalStatus: string }>(`/api/soan-bai/${encodeURIComponent(id)}`, "PUT", body)
@@ -296,6 +300,24 @@ export default function LessonEditor({ id, role }: { id: string | null; role: st
             </ul>
           )}
         </section>
+
+        {canModule("brass") && (l.modules.some((m) => m.key === "brass" && m.enabled) || l.files.brassXml || l.legacyFiles.brassXml) && (
+          <section className="ed-card">
+            <h2>🎺 Cấu hình bè Học kèn</h2>
+            <p className="muted small">Mỗi bè tự nhận tiếng kèn và bảng thế bấm theo tên bè. Chỉ cần chỉnh khi tên bè không rõ hoặc cây kèn khác tông, khác hệ van.</p>
+            <BrassPartsEditor
+              value={l.brass}
+              onChange={(v) => set("brass", v)}
+              xmlUrl={(() => {
+                const c = changed.brassXml;
+                if (c === null) return null;
+                const asset = c ?? l.files.brassXml?.assetId;
+                if (asset) return `/api/thu-vien/assets/${encodeURIComponent(asset)}/file`;
+                return id && l.legacyFiles.brassXml ? `/api/bai-hoc/${encodeURIComponent(id)}/mo-dun/brass/xml/tong-pho` : null;
+              })()}
+            />
+          </section>
+        )}
 
         {admin && (
           <section className="ed-card">

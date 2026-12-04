@@ -12,7 +12,8 @@ import { extractMxl, isZip, scoreMetadata, type ScoreMeta } from "@hocnhac/music
 import { schema } from "@hocnhac/db";
 import { getDb } from "@/lib/db";
 import { mimeFor } from "@/lib/media";
-import { audit, permContext } from "./access";
+import { audit, loadAsset, permContext } from "./access";
+import { addVersion } from "./versions";
 import { LibError, newId, nowStr, personalLibrary, updateAsset } from "./ops";
 import type { PermUser } from "./permissions";
 import { ensureLibrarySchema, sha256File, storageRoot } from "./server";
@@ -86,13 +87,26 @@ export async function putChunk(u: PermUser, id: string, offset: number, body: Re
   return { received };
 }
 
-export async function completeUpload(u: PermUser, id: string, input: { title?: string; folderId?: string | null; categoryIds?: string[] } = {}) {
+export interface CompleteInput {
+  title?: string; folderId?: string | null; categoryIds?: string[];
+  /** Tải làm phiên bản mới của tài nguyên này thay vì tạo tài nguyên mới. */
+  replaceAssetId?: string; updateLessons?: "all" | "none" | string[]; note?: string;
+}
+
+export async function completeUpload(u: PermUser, id: string, input: CompleteInput = {}) {
   const s = await loadSession(u, id);
   if (s.status !== "open") throw new LibError(409, "Phiên tải lên đã đóng.");
   const file = tmpFile(id);
   const size = existsSync(file) ? (await stat(file)).size : -1;
   if (size !== s.size) throw new LibError(409, "File chưa tải đủ.", { received: Math.max(0, size) });
   const db = getDb();
+  if (input.replaceAssetId) {
+    // Kiểm quyền và loại file trước khi xử lý (không để file lạ thay vào bài học).
+    const target = await loadAsset(input.replaceAssetId);
+    if (!target || target.deletedAt) throw new LibError(404, "Không tìm thấy tài nguyên.");
+    if (!(await permContext([target])).can(u, "createVersion", target).allowed) throw new LibError(403, "Bạn không được tạo phiên bản mới cho tài nguyên này.");
+    if (kindForExt(extOf(s.fileName)) !== target.kind) throw new LibError(400, "Phiên bản mới phải cùng loại file với bản cũ.");
+  }
   await db.update(schema.uploadSessions).set({ status: "processing" }).where(eq(schema.uploadSessions.id, id));
   try {
     const ext = extOf(s.fileName);
@@ -121,6 +135,17 @@ export async function completeUpload(u: PermUser, id: string, input: { title?: s
       await rename(file, dest);
       objectId = newId("obj");
       await db.insert(schema.storageObjects).values({ id: objectId, provider: "local", objectKey: key, sha256: sha, size, mime: mimeFor(`x.${ext}`), ext, missing: false, createdAt: nowStr() });
+    }
+
+    if (input.replaceAssetId) {
+      const r = await addVersion(u, input.replaceAssetId, objectId, { note: input.note ?? null, updateLessons: input.updateLessons ?? "none" });
+      if (meta) await db.update(schema.mediaAssets).set({ metadata: { score: { ...meta, parts: meta.parts.map((p) => p.name) } } }).where(eq(schema.mediaAssets.id, input.replaceAssetId));
+      if (meta?.parts.length) {
+        await db.delete(schema.assetParts).where(eq(schema.assetParts.assetId, input.replaceAssetId));
+        await db.insert(schema.assetParts).values(meta.parts.map((p) => ({ assetId: input.replaceAssetId!, partIndex: p.index, partId: p.id, name: p.name.slice(0, 190), instrument: p.instrument?.slice(0, 190) ?? null, staves: p.staves, voices: p.voices })));
+      }
+      await db.update(schema.uploadSessions).set({ status: "done" }).where(eq(schema.uploadSessions.id, id));
+      return { assetId: input.replaceAssetId, title: s.fileName, kind, duplicates: [], parts: meta?.parts.length ?? 0, folderError: null, version: r };
     }
 
     // Báo trùng chỉ với tài nguyên người tải được thấy (không lộ file của người khác).

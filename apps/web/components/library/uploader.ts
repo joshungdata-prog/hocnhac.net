@@ -7,7 +7,7 @@ async function json(r: Response) {
   return j;
 }
 
-export async function uploadFile(file: File, opts: { folderId?: string | null; onProgress: (sent: number) => void; signal?: AbortSignal }): Promise<UploadResult> {
+export async function uploadFile(file: File, opts: { folderId?: string | null; onProgress: (sent: number) => void; signal?: AbortSignal; complete?: Record<string, unknown> }): Promise<UploadResult> {
   const init = await json(await fetch("/api/thu-vien/uploads", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ fileName: file.name, size: file.size, folderId: opts.folderId ?? null }), signal: opts.signal,
   }));
@@ -34,7 +34,7 @@ export async function uploadFile(file: File, opts: { folderId?: string | null; o
       }
       opts.onProgress(off);
     }
-    return await json(await fetch(`/api/thu-vien/uploads/${init.id}/complete`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}", signal: opts.signal }));
+    return await json(await fetch(`/api/thu-vien/uploads/${init.id}/complete`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(opts.complete ?? {}), signal: opts.signal }));
   } catch (e) {
     fetch(`/api/thu-vien/uploads/${init.id}`, { method: "DELETE" }).catch(() => undefined);
     throw e;

@@ -346,3 +346,13 @@ a.ed-ghost { display: inline-block; text-decoration: none; font-size: 14px; }
 .wb-tools button { width: auto; margin: 0; padding: 6px 12px; font-size: 14px; background: transparent; color: var(--fg); border: 1px solid var(--line); }
 .wb-tools button.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .wb-canvas { display: block; width: 100%; height: 360px; border: 1px solid var(--line); border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }
+
+/* Module cũ nhúng nguyên: trả nút/ô nhập về mặc định trình duyệt để CSS riêng của module quyết định (không ăn kiểu chung của web mới). */
+.legacy-mod :where(button, input, select, label, textarea) { all: revert; }
+.legacy-mod { min-width: 0; }
+@media (max-width: 560px) {
+  .lesson-mod:has(.legacy-mod) { padding: 10px 6px; }
+  /* Xướng âm (bản cũ bị chồng chữ ở hàng tempo trên điện thoại): cho thanh tempo xuống dòng riêng. */
+  .legacy-mod .tnm-sf-readingbar .sf-tempo-cluster { flex-wrap: wrap; justify-content: space-between; row-gap: 4px; }
+  .legacy-mod .tnm-sf-readingbar .sf-score-tempo { order: 3; flex-basis: 100%; max-width: none; }
+}

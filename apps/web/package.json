@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node ../../scripts/copy-lesson-modules.mjs",
     "dev": "next dev",
+    "prebuild": "node ../../scripts/copy-lesson-modules.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -17,3 +17,6 @@ apps/web/AGENTS.md
 
 # Route API tải lên của thư viện (không phải dữ liệu)
 !apps/web/app/api/thu-vien/uploads/
+
+# Bản chép module cũ khi build (nguồn ở legacy/v10.14f/lesson-modules)
+apps/web/public/lesson-modules/

@@ -12,6 +12,7 @@ import { getDb } from "@/lib/db";
 import { audit, loadAsset, permContext } from "@/lib/library/access";
 import { LibError, nowStr } from "@/lib/library/ops";
 import type { PermUser } from "@/lib/library/permissions";
+import { AUTO_PIANO, cleanModules, defaultModules, mergeModules, MODULE_CATALOG, type AutoPianoField } from "@/lib/lesson-modules";
 
 const L = schema.lessons;
 const CL = schema.courseLessons;
@@ -25,15 +26,6 @@ export const FILE_FIELDS = {
   pdf: { role: "pdf", kinds: ["pdf"], exts: null, label: "PDF bản nhạc" },
 } as const;
 export type FileField = keyof typeof FILE_FIELDS;
-
-/** MODULE_CATALOG và default_modules() của bản cũ. */
-export const MODULE_CATALOG = [
-  ["video", "Video mẫu", "🎬"], ["lesson", "Bài học", "🎹"], ["refine", "Hoàn thiện & Củng cố", "🎧"], ["live", "Live", "📹"],
-  ["whiteboard", "Bảng trắng", "📝"], ["rhythm", "Kỹ năng tiết tấu", "🥁"], ["brass", "Học Kèn & Hòa tấu", "🎺"], ["drum", "HỌC TRỐNG - Hocnhac.net", "🥁"],
-  ["band", "Band Studio · Tổng phổ & Backing track", "🎛"], ["solfege", "Luyện xướng âm – Người que", "🏃"], ["ear", "Kỹ năng thẩm âm", "👂"],
-  ["ai", "Học nhạc cùng trợ lý AI", "🤖"], ["review", "Nhận xét & Đánh giá", "📊"],
-] as const;
-const defaultModules = () => MODULE_CATALOG.map(([key, name, icon], i) => ({ key, name, icon, enabled: ["video", "lesson", "refine", "review"].includes(key), order: i + 1 }));
 
 type Legacy = Record<string, unknown>;
 const isAdmin = (u: PermUser) => u.active && u.role === "admin";
@@ -122,7 +114,10 @@ export async function lessonForEdit(u: PermUser, id: string) {
     const a = link && assets.find((x) => x.id === link.assetId && !x.deletedAt);
     files[field] = a ? { assetId: a.id, title: a.title, ext: a.ext, pinned: !!link.versionId } : null;
   }
-  const primary = links.find((l) => l.isPrimary) ?? links[0];
+  // Giáo viên: giáo trình chính phải là của mình (teacher_save_lesson), nên form mở sẵn giáo trình của họ.
+  const owned = isAdmin(u) ? null : await ownedCourseIds(u);
+  const mainLink = links.find((l) => l.isPrimary) ?? links[0];
+  const primary = owned && mainLink && !owned.has(mainLink.courseId) ? links.find((l) => owned.has(l.courseId)) ?? mainLink : mainLink;
   const modules = isAdmin(u) ? null : await teacherModuleKeys(u.id);
   return {
     id: row.id,
@@ -152,6 +147,18 @@ export async function lessonForEdit(u: PermUser, id: string) {
     files,
     /** null = Admin 1 (mọi module); mảng = module giáo viên được thấy. */
     allowedModules: modules,
+    /** Module của bài: Admin thấy hết; giáo viên chỉ thấy module được phép. */
+    modules: (() => {
+      const all = cleanModules(lg.modules);
+      const base = all.length ? all : defaultModules();
+      // Module có trong danh mục mà bài cũ chưa có: hiện ở cuối, đang tắt, để bật được.
+      const list = [...base, ...defaultModules().filter((d) => !base.some((m) => m.key === d.key)).map((d) => ({ ...d, enabled: false }))];
+      return modules ? list.filter((m) => modules.includes(m.key)) : list;
+    })(),
+    autoPiano: {
+      enabled: Number(lg.auto_piano_enabled ?? 0) === 1,
+      ...(Object.fromEntries((Object.keys(AUTO_PIANO) as AutoPianoField[]).map((f) => [f, (AUTO_PIANO[f] as readonly string[]).includes(String(lg[`auto_piano_${f}`])) ? String(lg[`auto_piano_${f}`]) : AUTO_PIANO[f][0]])) as Record<AutoPianoField, string>),
+    },
     legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? "") },
   };
 }
@@ -181,6 +188,10 @@ export interface LessonInput {
   order?: number;
   /** assetId của từng trường file; null = bỏ file; không gửi = giữ nguyên. */
   files?: Partial<Record<FileField, string | null>>;
+  /** Thứ tự và bật/tắt module; không gửi = giữ nguyên. */
+  modules?: { key: string; enabled: boolean }[];
+  /** Chỉ Admin 1 (như bản cũ). */
+  autoPiano?: { enabled: boolean } & Partial<Record<AutoPianoField, string>>;
 }
 
 /** Kiểm tra tài nguyên được dùng trong bài và đúng loại cho trường file. */
@@ -266,13 +277,19 @@ export async function saveLesson(u: PermUser, input: LessonInput) {
     lg.approval_requested_at = isoNow();
     lg.approval_note = "";
   }
-  if (!Array.isArray(lg.modules) || !lg.modules.length) {
-    const allowed = admin ? null : await teacherModuleKeys(u.id);
-    lg.modules = admin ? defaultModules() : defaultModules().filter((m) => allowed!.includes(m.key));
+  const allowed = admin ? null : await teacherModuleKeys(u.id);
+  const oldMods = cleanModules(oldLg.modules);
+  if (Array.isArray(input.modules)) lg.modules = mergeModules(oldMods, input.modules, allowed);
+  else if (!oldMods.length) lg.modules = admin ? defaultModules() : defaultModules().filter((m) => allowed!.includes(m.key));
+  if (admin && input.autoPiano) {
+    lg.auto_piano_enabled = input.autoPiano.enabled ? 1 : 0;
+    for (const f of Object.keys(AUTO_PIANO) as AutoPianoField[]) {
+      const v = String(input.autoPiano[f] ?? "");
+      lg[`auto_piano_${f}`] = (AUTO_PIANO[f] as readonly string[]).includes(v) ? v : AUTO_PIANO[f][0];
+    }
   }
 
   // Module bị Admin 1 ẩn khỏi giáo viên: giữ nguyên dữ liệu cũ, không nhận thay đổi.
-  const allowed = admin ? null : await teacherModuleKeys(u.id);
   const hidden = (k: string) => !!allowed && !allowed.includes(k);
   if (old && hidden("video")) for (const k of ["pdf", "video"]) lg[k] = oldLg[k] ?? "";
   if (old && hidden("lesson")) for (const k of ["xml", "sample", "backing", "tempo", "tempo_start", "tempo_max", "show_measure_numbers", "accuracy"]) lg[k] = oldLg[k];

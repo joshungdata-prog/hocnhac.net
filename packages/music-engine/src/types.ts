@@ -1,0 +1,147 @@
+/** Số tick cho một phách đen. Mọi vị trí trong engine tính bằng tick nguyên. */
+export const PPQ = 960;
+
+export interface TimeSignature {
+  beats: number;
+  beatType: number;
+}
+
+export type EndingType = "start" | "stop" | "discontinue";
+
+export interface Ending {
+  /** Các lần lặp dùng volta này, ví dụ [1] hoặc [1, 2]. */
+  numbers: number[];
+  /** Ô nhịp mở volta. */
+  start: boolean;
+  /** Ô nhịp đóng volta (stop hoặc discontinue). */
+  end: boolean;
+}
+
+export interface Measure {
+  /** Vị trí 0..n-1 trong bản viết. */
+  index: number;
+  /** Số ô nhịp in trên bản nhạc (thuộc tính number), có thể là "0" với ô đầu. */
+  number: string;
+  /** Tick bắt đầu trong bản viết (chưa trải lặp). */
+  startTick: number;
+  durationTicks: number;
+  timeSignature: TimeSignature;
+  /** Ô thiếu phách (implicit="yes"), thường là ô đầu. */
+  implicit: boolean;
+  repeatForward: boolean;
+  repeatBackward: boolean;
+  /** Số lần chơi đoạn lặp (mặc định 2). */
+  repeatTimes: number;
+  ending: Ending | null;
+  segno: boolean;
+  coda: boolean;
+  toCoda: boolean;
+  daCapo: boolean;
+  dalSegno: boolean;
+  fine: boolean;
+  /** Lời "D.S./D.C. al Coda" trong ô này. */
+  jumpToCoda: boolean;
+  /** Lời "D.S./D.C. al Fine" trong ô này. */
+  jumpToFine: boolean;
+  /** Các lượt lặp được chơi ô này (volta), rỗng nếu ô không thuộc volta. */
+  endingNumbers: number[];
+}
+
+export interface Part {
+  id: string;
+  name: string;
+  staves: number;
+}
+
+export interface Note {
+  /** Chỉ số ổn định trong bản viết, theo thứ tự đọc file. */
+  id: number;
+  part: number;
+  /** Khuông trong bè, tính từ 0. */
+  staff: number;
+  voice: string;
+  measure: number;
+  /** Tick bắt đầu trong bản viết. */
+  tick: number;
+  /** Trường độ viết (tick). Nốt hoa mỹ có trường độ 0. */
+  durationTicks: number;
+  rest: boolean;
+  /** Số MIDI, null với dấu lặng hoặc nốt không cao độ. */
+  midi: number | null;
+  chord: boolean;
+  grace: boolean;
+  tieStart: boolean;
+  tieStop: boolean;
+  /** Số ngón tay ghi trong XML, nếu có. */
+  fingering: string | null;
+}
+
+export interface TempoMark {
+  /** Tick trong bản viết. */
+  tick: number;
+  /** Số phách đen mỗi phút. */
+  bpm: number;
+}
+
+export interface Score {
+  title: string;
+  parts: Part[];
+  measures: Measure[];
+  notes: Note[];
+  tempos: TempoMark[];
+  /** Tổng độ dài bản viết (tick). */
+  durationTicks: number;
+}
+
+/** Một lần đi qua một ô nhịp khi phát. */
+export interface MeasureOccurrence {
+  measure: number;
+  /** Lần thứ mấy ô nhịp này được phát (1, 2, ...). */
+  pass: number;
+  /** Mã duy nhất, ví dụ "m4#2". */
+  occurrenceId: string;
+  /** Tick bắt đầu trên trục phát (đã trải lặp). */
+  playTick: number;
+  durationTicks: number;
+}
+
+export interface PlayNote {
+  noteId: number;
+  part: number;
+  staff: number;
+  voice: string;
+  midi: number;
+  /** Tick bắt đầu trên trục phát. */
+  playTick: number;
+  /** Trường độ âm thanh (đã nối dây liên). */
+  durationTicks: number;
+  grace: boolean;
+  occurrenceId: string;
+}
+
+/** Một thời điểm con trỏ dừng: mọi nốt/dấu lặng bắt đầu cùng tick phát. */
+export interface CursorStep {
+  playTick: number;
+  measure: number;
+  occurrenceId: string;
+  /** Tick trong bản viết, dùng để tìm vị trí trên bản nhạc đã vẽ. */
+  scoreTick: number;
+  noteIds: number[];
+  /** Nốt giai điệu (cho viên bi), null khi bè được chọn đang nghỉ. */
+  melodyNoteId: number | null;
+}
+
+export interface TempoSegment {
+  playTick: number;
+  bpm: number;
+  /** Giây tại playTick, ở hệ số tempo 1. */
+  seconds: number;
+}
+
+export interface Timeline {
+  occurrences: MeasureOccurrence[];
+  notes: PlayNote[];
+  steps: CursorStep[];
+  tempo: TempoSegment[];
+  durationTicks: number;
+}

@@ -16,7 +16,7 @@ const OPTIONS: { label: string; bits: number; hint: string }[] = [
   { label: "Chia sẻ tiếp", bits: 2048, hint: "Chỉ chia sẻ được quyền mình có" },
 ];
 
-export default function ShareDialog({ type, id, name, onClose }: { type: "asset" | "folder" | "library"; id: string; name: string; onClose: () => void }) {
+export default function ShareDialog({ type, id, name, onClose }: { type: "asset" | "folder" | "library" | "collection"; id: string; name: string; onClose: () => void }) {
   const [shares, setShares] = useState<Share[]>([]);
   const [cand, setCand] = useState<Candidates>({ users: [], groups: [] });
   const [who, setWho] = useState("all_teachers:");
@@ -66,7 +66,7 @@ export default function ShareDialog({ type, id, name, onClose }: { type: "asset"
           <button type="button" className="ghost" onClick={onClose} aria-label="Đóng">✕</button>
         </div>
         <p className="muted small">
-          Mặc định chỉ bạn và Admin 1 thấy. Chia sẻ {type === "asset" ? "tài nguyên" : type === "folder" ? "thư mục (gồm thư mục con)" : "cả thư viện"} cho giáo viên khác. Học viên không vào thư viện, chỉ dùng file qua bài học.
+          Mặc định chỉ bạn và Admin 1 thấy. Chia sẻ {type === "asset" ? "tài nguyên" : type === "folder" ? "thư mục (gồm thư mục con)" : type === "collection" ? "bộ sách (file bên trong vẫn theo quyền riêng của từng file)" : "cả thư viện"} cho giáo viên khác. Học viên không vào thư viện, chỉ dùng file qua bài học.
         </p>
         <h3>Đang chia sẻ</h3>
         {shares.length ? (

@@ -3,7 +3,7 @@ import { jsonBody, libRoute } from "@/lib/library/http";
 import { LibError } from "@/lib/library/ops";
 
 const target = (type: unknown, id: unknown): ShareTarget => {
-  if (!["asset", "folder", "library"].includes(String(type)) || !id) throw new LibError(400, "Thiếu đối tượng chia sẻ.");
+  if (!["asset", "folder", "library", "collection"].includes(String(type)) || !id) throw new LibError(400, "Thiếu đối tượng chia sẻ.");
   return { type: String(type) as ShareTarget["type"], id: String(id) };
 };
 

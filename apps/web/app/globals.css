@@ -230,3 +230,18 @@ main.wide { max-width: 1200px; }
 .arr-assets li, .pick-list li { padding: 3px 0; }
 .mlib .linkish { background: transparent; color: var(--accent); padding: 0; font-size: inherit; text-align: left; }
 .mlib .mini-input { margin-top: 6px; }
+/* Media Library: bộ sách */
+.mlib textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 15px; }
+.col-level.nested { margin-left: 18px; padding-left: 8px; border-left: 1px solid var(--line); }
+.col-node { margin: 2px 0; }
+.col-node-head { display: flex; align-items: center; gap: 4px; min-height: 34px; }
+.col-node-head .caret { width: 22px; background: transparent; color: var(--muted); padding: 0; font-size: 12px; }
+.col-node-head .lbl { flex: 1; min-width: 0; text-align: left; background: transparent; color: var(--fg); padding: 4px 2px; font-size: 15px; font-weight: 500; }
+.mlib .row-tools { display: inline-flex; gap: 4px; align-items: center; flex: none; }
+.mlib .row-tools .ghost.small { padding: 2px 7px; }
+.col-items { list-style: none; padding: 0; margin: 4px 0; }
+.col-items li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.col-items li .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mlib .page-input { width: 64px; padding: 4px 6px; font-size: 13px; }
+.mlib-naming.inline { flex: 1; margin: 0; }
+.mlib-naming select { padding: 7px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: 14px; }

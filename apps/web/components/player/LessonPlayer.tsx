@@ -2,20 +2,29 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  beatTicks, buildScoreLayout, buildTimeline, CountVoice, extractMxl, hitTest, isZip, parseMusicXml, PianoSampler, playheadAt,
-  PPQ, Transport, type PlayheadState, type Score, type ScoreLayout, type Timeline,
+  beatTicks, buildScoreLayout, buildTimeline, CountVoice, displayXml, extractMxl, filterHandXml, hitTest, isZip, parseMusicXml,
+  PianoSampler, playheadAt, PPQ, Transport, transposeXml, LYRIC_COLOR, NOTE_NAME_COLOR, type HandMode, type PlayheadState, type Score, type ScoreLayout, type Timeline,
 } from "@hocnhac/music-engine";
 import type { LessonForPlayer } from "@/lib/lesson";
-import { readOsmdLayout, type OsmdLike } from "./osmd-layout";
+import { inkNoteNameLyrics, readOsmdLayout, setLyricColor, type OsmdLike } from "./osmd-layout";
 
 type Status = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
+
+/** Cách xem bài: đổi cái nào thì đọc lại và vẽ lại bản nhạc. */
+interface View {
+  hand: HandMode;
+  transpose: number;
+  noteNames: boolean;
+  lyrics: boolean;
+}
 
 interface Engine {
   score: Score;
   tl: Timeline;
-  xml: string;
+  /** MusicXML gốc của bài (trước khi chọn tay / dịch giọng). */
+  source: string;
   layout: ScoreLayout | null;
-  osmd: (OsmdLike & { render(): void }) | null;
+  osmd: (OsmdLike & { render(): void; load(xml: string): Promise<unknown> }) | null;
   ctx: AudioContext | null;
   piano: PianoSampler | null;
   voice: CountVoice | null;
@@ -31,6 +40,11 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
   const [bpm, setBpm] = useState(lesson.tempo);
   const [position, setPosition] = useState({ measure: "", progress: 0 });
   const [loop, setLoop] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
+  const [view, setView] = useState<View>({ hand: "both", transpose: 0, noteNames: false, lyrics: true });
+  const [fullscreen, setFullscreen] = useState(false);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const playerRef = useRef<HTMLDivElement>(null);
   const [opt, setOpt] = useState({
     piano: !lesson.hasBeat,
     beat: lesson.hasBeat,
@@ -66,11 +80,11 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
           throw new Error(res.status === 403 ? "Bạn chưa có quyền mở bài này." : `Không tải được bản nhạc. ${why}`.trim());
         }
         const bytes = new Uint8Array(await res.arrayBuffer());
-        const xml = isZip(bytes) ? extractMxl(bytes) : new TextDecoder().decode(bytes);
-        const score = parseMusicXml(xml);
+        const source = isZip(bytes) ? extractMxl(bytes) : new TextDecoder().decode(bytes);
+        const score = parseMusicXml(source);
         const tl = buildTimeline(score, { fixedBpm: lesson.tempo });
         if (cancelled) return;
-        eng.current = { score, tl, xml, layout: null, osmd: null, ctx: null, piano: null, voice: null, transport: null, last: undefined };
+        eng.current = { score, tl, source, layout: null, osmd: null, ctx: null, piano: null, voice: null, transport: null, last: undefined };
         const { OpenSheetMusicDisplay } = await import("opensheetmusicdisplay");
         if (cancelled || !scoreRef.current) return;
         const osmd = new OpenSheetMusicDisplay(scoreRef.current, {
@@ -81,8 +95,10 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
           drawMeasureNumbers: lesson.showMeasureNumbers,
           followCursor: false,
           disableCursor: true,
+          coloringEnabled: true,
         } as ConstructorParameters<typeof OpenSheetMusicDisplay>[1]);
-        await osmd.load(xml);
+        setLyricColor(osmd, LYRIC_COLOR);
+        await osmd.load(displayXml(source, { lyrics: true }));
         if (cancelled) return;
         eng.current.osmd = osmd as unknown as Engine["osmd"];
         relayout();
@@ -99,12 +115,76 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id]);
 
+  /**
+   * Chọn tay / dịch giọng / tên nốt / lời: tạo lại bản để phát và bản để vẽ từ MusicXML gốc.
+   * Các ô nhịp giữ nguyên nên vị trí đang phát (tick) vẫn đúng sau khi đổi.
+   */
+  const appliedView = useRef<View>({ hand: "both", transpose: 0, noteNames: false, lyrics: true });
+  useEffect(() => {
+    const e = eng.current;
+    if (!e?.osmd || status.kind !== "ready") return;
+    const prev = appliedView.current;
+    if (prev.hand === view.hand && prev.transpose === view.transpose && prev.noteNames === view.noteNames && prev.lyrics === view.lyrics) return;
+    appliedView.current = view;
+    let cancelled = false;
+    (async () => {
+      try {
+        const playXml = transposeXml(filterHandXml(e.source, view.hand), view.transpose);
+        if (prev.hand !== view.hand || prev.transpose !== view.transpose) {
+          const t = e.transport;
+          const wasPlaying = t?.state === "playing";
+          const tick = t?.currentTick() ?? 0;
+          t?.dispose();
+          e.transport = null;
+          e.score = parseMusicXml(playXml);
+          e.tl = buildTimeline(e.score, { fixedBpm: lesson.tempo });
+          e.last = undefined;
+          if (e.piano) await e.piano.preload(new Set(e.tl.notes.map((n) => n.midi)));
+          if (wasPlaying || tick > 0) {
+            const nt = await ensureTransportRef.current();
+            if (nt) {
+              nt.seek(tick);
+              if (wasPlaying) nt.play(tick);
+            }
+          }
+        }
+        await e.osmd!.load(displayXml(playXml, { lyrics: view.lyrics, noteNames: view.noteNames }));
+        if (!cancelled) relayout();
+      } catch (err) {
+        setStatus({ kind: "error", message: err instanceof Error ? err.message : "Không đổi được cách xem." });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, status.kind]);
+
+  // Toàn màn hình: cả khung trình phát (thanh điều khiển + bản nhạc).
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === playerRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullscreen = async () => {
+    const el = playerRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (el.requestFullscreen) await el.requestFullscreen();
+      else el.webkitRequestFullscreen?.();
+    } catch {
+      /* trình duyệt không cho */
+    }
+  };
+
   /** Vẽ lại và lập lại bản đồ tọa độ (đổi kích thước, xoay, toàn màn hình). */
   const relayout = useCallback(() => {
     const e = eng.current;
     const host = scoreRef.current;
     if (!e?.osmd || !host) return;
     e.osmd.render();
+    if (viewRef.current.noteNames) inkNoteNameLyrics(e.osmd, NOTE_NAME_COLOR);
     const svg = host.querySelector("svg");
     const hr = host.getBoundingClientRect();
     const sr = svg?.getBoundingClientRect();
@@ -284,6 +364,9 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     return e.transport;
   }, [bpm, lesson.hasBeat, lesson.hasVocal, lesson.tempo]);
 
+  const ensureTransportRef = useRef(ensureTransport);
+  ensureTransportRef.current = ensureTransport;
+
   const togglePlay = useCallback(async () => {
     const t = await ensureTransport();
     if (!t) return;
@@ -324,11 +407,12 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     const t = eng.current?.transport;
     t?.setMetronome(opt.metronome);
     t?.setCountIn(countInPlan());
-    if (beatRef.current) beatRef.current.muted = !opt.beat;
-    if (vocalRef.current) vocalRef.current.muted = !opt.vocal;
+    // Beat/Vocal là file thu sẵn, chưa đổi tông được: tạm tắt khi dịch giọng.
+    if (beatRef.current) beatRef.current.muted = !opt.beat || view.transpose !== 0;
+    if (vocalRef.current) vocalRef.current.muted = !opt.vocal || view.transpose !== 0;
     const tick = t?.currentTick() ?? 0;
     paint(tick, false);
-  }, [opt, paint, countInPlan]);
+  }, [opt, view.transpose, paint, countInPlan]);
 
   useEffect(() => {
     eng.current?.transport?.setRate(bpm / lesson.tempo);
@@ -366,7 +450,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
   const loopOn = loop.a !== null && loop.b !== null && loop.b > loop.a;
 
   return (
-    <div className="player">
+    <div className={`player${fullscreen ? " is-fullscreen" : ""}`} ref={playerRef}>
       <div className="player-bar" role="toolbar" aria-label="Điều khiển phát">
         <button type="button" onClick={restart} title="Phát lại từ đầu" aria-label="Phát lại từ đầu">⏮</button>
         <button type="button" className="primary" onClick={togglePlay} disabled={status.kind !== "ready"} aria-label={playing ? "Dừng" : "Phát"}>
@@ -401,6 +485,31 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
           <Toggle on={opt.ball} onClick={() => toggle("ball")}>Viên bi</Toggle>
           <Toggle on={opt.cursor} onClick={() => toggle("cursor")}>Vạch</Toggle>
           <Toggle on={opt.calm} onClick={() => toggle("calm")}>Giảm chuyển động</Toggle>
+        </div>
+        <div className="group" role="group" aria-label="Chọn tay">
+          {(["both", "right", "left"] as const).map((h) => (
+            <Toggle key={h} on={view.hand === h} onClick={() => setView((v) => ({ ...v, hand: h }))}>
+              {h === "both" ? "Hai tay" : h === "right" ? "Tay phải" : "Tay trái"}
+            </Toggle>
+          ))}
+        </div>
+        <div className="group">
+          <label className="tempo">
+            <span>Tông</span>
+            <select
+              value={view.transpose}
+              onChange={(ev) => setView((v) => ({ ...v, transpose: Number(ev.target.value) }))}
+              aria-label="Dịch giọng (nửa cung)"
+            >
+              {Array.from({ length: 25 }, (_, i) => i - 12).map((k) => (
+                <option key={k} value={k}>{k > 0 ? `+${k}` : k}</option>
+              ))}
+            </select>
+          </label>
+          {view.transpose !== 0 && (lesson.hasBeat || lesson.hasVocal) && <span className="badge">Beat/Vocal tạm tắt khi đổi tông</span>}
+          <Toggle on={view.noteNames} onClick={() => setView((v) => ({ ...v, noteNames: !v.noteNames }))}>Tên nốt</Toggle>
+          <Toggle on={view.lyrics} onClick={() => setView((v) => ({ ...v, lyrics: !v.lyrics }))}>Lời</Toggle>
+          <button type="button" className={fullscreen ? "on" : ""} onClick={toggleFullscreen} aria-pressed={fullscreen} title={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}>⛶</button>
         </div>
         <span className="pos" aria-live="off">Ô {position.measure || "–"}</span>
         <div className="progress" aria-hidden="true"><span style={{ width: `${(position.progress * 100).toFixed(1)}%` }} /></div>

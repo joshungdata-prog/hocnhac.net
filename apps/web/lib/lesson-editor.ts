@@ -12,7 +12,7 @@ import { getDb } from "@/lib/db";
 import { audit, loadAsset, permContext } from "@/lib/library/access";
 import { LibError, nowStr } from "@/lib/library/ops";
 import type { PermUser } from "@/lib/library/permissions";
-import { AUTO_PIANO, cleanModules, defaultModules, mergeModules, MODULE_CATALOG, moduleConfig, setModuleFile, type AutoPianoField } from "@/lib/lesson-modules";
+import { AUTO_PIANO, cleanModules, defaultModules, mergeModules, MODULE_CATALOG, MODULE_FILE_FIELDS, moduleConfig, setModuleFile, type ModuleFileField, type AutoPianoField } from "@/lib/lesson-modules";
 
 const L = schema.lessons;
 const CL = schema.courseLessons;
@@ -25,6 +25,8 @@ export const FILE_FIELDS = {
   sample: { role: "vocal", kinds: ["audio"], exts: null, label: "Vocal / audio mẫu" },
   pdf: { role: "pdf", kinds: ["pdf"], exts: null, label: "PDF bản nhạc" },
   solfegeXml: { role: "solfege-score", kinds: ["score"], exts: ["xml", "musicxml", "mxl"], label: "Bản nhạc cho Xướng âm (MusicXML)" },
+  drumXml: { role: "drum-score", kinds: ["score"], exts: ["xml", "musicxml", "mxl"], label: "Bản trống (MusicXML)" },
+  drumBeat: { role: "drum-beat", kinds: ["audio"], exts: null, label: "Nhạc beat cho Học trống" },
 } as const;
 export type FileField = keyof typeof FILE_FIELDS;
 
@@ -165,7 +167,7 @@ export async function lessonForEdit(u: PermUser, id: string) {
       enabled: Number(lg.auto_piano_enabled ?? 0) === 1,
       ...(Object.fromEntries((Object.keys(AUTO_PIANO) as AutoPianoField[]).map((f) => [f, (AUTO_PIANO[f] as readonly string[]).includes(String(lg[`auto_piano_${f}`])) ? String(lg[`auto_piano_${f}`]) : AUTO_PIANO[f][0]])) as Record<AutoPianoField, string>),
     },
-    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? "") },
+    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? ""), drumXml: String(moduleConfig(lg.modules, "drum")?.xml ?? ""), drumBeat: String(moduleConfig(lg.modules, "drum")?.beat ?? "") },
   };
 }
 
@@ -306,11 +308,12 @@ export async function saveLesson(u: PermUser, input: LessonInput) {
   const fileChanges: { field: FileField; assetId: string | null }[] = [];
   for (const [field, v] of Object.entries(input.files ?? {}) as [FileField, string | null][]) {
     if (!(field in FILE_FIELDS) || v === undefined) continue;
-    if ((field === "pdf" && hidden("video")) || (field === "solfegeXml" && hidden("solfege")) || (field !== "pdf" && field !== "solfegeXml" && hidden("lesson"))) continue;
-    if (field === "solfegeXml") {
-      // File riêng của Xướng âm nằm trong cấu hình module (modules[].content.xml) như bản cũ.
+    const modFile = field in MODULE_FILE_FIELDS ? MODULE_FILE_FIELDS[field as ModuleFileField] : null;
+    if ((field === "pdf" && hidden("video")) || (modFile && hidden(modFile[0])) || (field !== "pdf" && !modFile && hidden("lesson"))) continue;
+    if (modFile) {
+      // File riêng của module (Xướng âm, Học trống…) nằm trong cấu hình module (modules[].content) như bản cũ.
       const value = v === null ? "" : (await checkAsset(u, field, String(v))).legacyValue;
-      lg.modules = setModuleFile(cleanModules(lg.modules), "solfege", "xml", value);
+      lg.modules = setModuleFile(cleanModules(lg.modules), modFile[0], modFile[1], value);
       fileChanges.push({ field, assetId: v === null ? null : String(v) });
       continue;
     }

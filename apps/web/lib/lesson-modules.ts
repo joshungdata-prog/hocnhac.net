@@ -3,7 +3,7 @@
 /** MODULE_CATALOG và default_modules() của bản cũ. */
 export const MODULE_CATALOG = [
   ["video", "Video mẫu", "🎬"], ["lesson", "Bài học", "🎹"], ["refine", "Hoàn thiện & Củng cố", "🎧"], ["live", "Live", "📹"],
-  ["whiteboard", "Bảng trắng", "📝"], ["rhythm", "Kỹ năng tiết tấu", "🥁"], ["brass", "Học Kèn & Hòa tấu", "🎺"], ["drum", "HỌC TRỐNG - Hocnhac.net", "🥁"],
+  ["whiteboard", "Bảng trắng", "📝"], ["rhythm", "Kỹ năng tiết tấu", "🥁"], ["brass", "Học Kèn & Hòa tấu", "🎺"], ["drum", "Học trống", "🥁"],
   ["band", "Band Studio · Tổng phổ & Backing track", "🎛"], ["solfege", "Luyện xướng âm", "🎤"], ["ear", "Kỹ năng thẩm âm", "👂"],
   ["ai", "Học nhạc cùng trợ lý AI", "🤖"], ["review", "Nhận xét & Đánh giá", "📊"],
 ] as const;
@@ -131,9 +131,21 @@ export function htmlToText(html: string): string {
 }
 
 /** Module có cấu hình riêng (modules[].content) chứa đường dẫn file; file chỉ phát qua route có kiểm quyền. */
-export const MODULE_FILES: Record<string, readonly string[]> = { solfege: ["xml"] };
+export const MODULE_FILES: Record<string, readonly string[]> = { solfege: ["xml"], drum: ["xml", "beat"] };
 /** File module chọn từ thư viện (soạn bài mới) lưu ở lesson_assets với vai trò này; ưu tiên hơn đường dẫn cũ. */
-export const MODULE_FILE_ROLES: Record<string, string> = { "solfege:xml": "solfege-score" };
+export const MODULE_FILE_ROLES: Record<string, string> = { "solfege:xml": "solfege-score", "drum:xml": "drum-score", "drum:beat": "drum-beat" };
+/** Trường file của trang soạn bài ứng với [module, trường trong cấu hình module]. */
+export const MODULE_FILE_FIELDS = { solfegeXml: ["solfege", "xml"], drumXml: ["drum", "xml"], drumBeat: ["drum", "beat"] } as const;
+export type ModuleFileField = keyof typeof MODULE_FILE_FIELDS;
+
+/** Cấu hình module đưa xuống trình duyệt, file chọn từ thư viện (lesson_assets) được ưu tiên. */
+export function moduleClientConfig(lessonId: string, key: string, modules: unknown, roles: { has: (role: string) => boolean }): Legacy {
+  const cfg = JSON.parse(clientModuleConfig(lessonId, key, moduleContent(modules, key))) as Legacy;
+  for (const f of MODULE_FILES[key] ?? []) {
+    if (roles.has(MODULE_FILE_ROLES[`${key}:${f}`] ?? "")) cfg[f] = `/api/bai-hoc/${encodeURIComponent(lessonId)}/mo-dun/${key}/${f}/thu-vien`;
+  }
+  return cfg;
+}
 
 /** Ghi giá trị file vào cấu hình module (modules[].content, JSON như bản cũ); "" thì bỏ trường. Thêm module (đang tắt) nếu bài chưa có. */
 export function setModuleFile(modules: ModuleRow[], key: string, field: string, value: string): ModuleRow[] {

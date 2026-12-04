@@ -82,14 +82,24 @@ export function parseMusicXmlDocument(doc: Document): Score {
   const title = text(path(root, "work", "work-title")) || text(child(root, "movement-title"));
 
   const partNames = new Map<string, string>();
+  const partInstruments = new Map<string, NonNullable<Part["instruments"]>>();
   for (const sp of children(child(root, "part-list"), "score-part")) {
     partNames.set(sp.getAttribute("id") ?? "", text(child(sp, "part-name")));
+    const mids = children(sp, "midi-instrument");
+    const list = children(sp, "score-instrument").map((si) => {
+      const id = si.getAttribute("id") ?? "";
+      const mi = mids.find((m) => m.getAttribute("id") === id);
+      const u = num(child(mi ?? null, "midi-unpitched"), NaN);
+      return { id, name: text(child(si, "instrument-name")), midiUnpitched: Number.isFinite(u) ? u : null };
+    });
+    if (list.length) partInstruments.set(sp.getAttribute("id") ?? "", list);
   }
   const partEls = children(root, "part");
   if (!partEls.length) throw new ScoreParseError("MusicXML không có bè nào.");
   const parts: Part[] = partEls.map((p) => {
     const id = p.getAttribute("id") ?? "";
-    return { id, name: partNames.get(id) ?? id, staves: 1 };
+    const instruments = partInstruments.get(id);
+    return { id, name: partNames.get(id) ?? id, staves: 1, ...(instruments ? { instruments } : {}) };
   });
   const measuresByPart = partEls.map((p) => children(p, "measure"));
   const measureCount = Math.max(...measuresByPart.map((m) => m.length));
@@ -254,6 +264,7 @@ export function parseMusicXmlDocument(doc: Document): Score {
                 beam: beam1 ? text(beam1) || null : null,
                 clef: { ...clefOf(pi, staff) },
                 keyFifths: keys[pi],
+                ...(child(el, "unpitched") ? { unpitched: true, instrument: child(el, "instrument")?.getAttribute("id") ?? null, notehead: text(child(el, "notehead")) || null } : {}),
               });
             }
             if (!isGrace) lastStart = start;

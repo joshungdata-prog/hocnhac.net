@@ -77,6 +77,8 @@ export interface StaffEvent {
   stem: "up" | "down" | null;
   beam: string | null;
   tieStop: boolean;
+  /** Kiểu đầu nốt của bản trống (x, circle-x…), null là đầu nốt thường. */
+  notehead?: string | null;
   clef: Clef;
   keyFifths: number;
   occurrenceId: string;
@@ -130,7 +132,7 @@ export function buildStaffModel(score: Score, tl: Timeline): StaffModel {
         noteId: n.id, track, voice: n.voice, chord: `${track}:${n.voice}:${playTick}`, playTick,
         durationTicks: n.grace ? PPQ / 16 : n.durationTicks, rest: n.rest || (n.midi === null && step === null), grace: n.grace, pos,
         type: n.noteType ?? typeFromTicks(n.durationTicks), dots: n.dots, accidental: n.accidental, stem: n.stem, beam: n.beam,
-        tieStop: n.tieStop, clef: n.clef, keyFifths: n.keyFifths, occurrenceId: occ.occurrenceId,
+        tieStop: n.tieStop, notehead: n.notehead ?? null, clef: n.clef, keyFifths: n.keyFifths, occurrenceId: occ.occurrenceId,
       });
     }
   }

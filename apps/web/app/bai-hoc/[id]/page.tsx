@@ -3,19 +3,21 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { readSession, SESSION_COOKIE } from "@/lib/auth";
 import { loadLessonWithAccess, toPlayerLesson, type LegacyLesson } from "@/lib/lesson";
-import { clientModuleConfig, drivePreview, htmlToText, lessonModuleOrder, moduleContent, videoSource } from "@/lib/lesson-modules";
+import { drivePreview, htmlToText, lessonModuleOrder, moduleClientConfig, videoSource } from "@/lib/lesson-modules";
 import { lessonObjects } from "@/lib/library/serve";
 import LessonPlayer from "@/components/player/LessonPlayer";
 import Whiteboard from "@/components/lesson/Whiteboard";
 import SolfegeTrainer from "@/components/lesson/solfege/SolfegeTrainer";
+import DrumStudio from "@/components/lesson/drum/DrumStudio";
 
 /** Module đã chạy trên web mới. Module lớn còn lại hiện thẻ "đang chuyển". */
-const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege"]);
+const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege", "drum"]);
 const SUB: Record<string, string> = {
   video: "Video, bản nhạc và hướng dẫn của giáo viên",
   lesson: "Bản nhạc tương tác: nghe, xem bi chạy, luyện theo tempo",
   note: "Ghi chú của bài học",
   whiteboard: "Viết, vẽ, ký hiệu ngay trên bảng (chỉ trên máy này)",
+  drum: "Bộ trống tương tác: nghe mẫu theo bản trống, rồi tự đánh và được chấm điểm",
   solfege: "Hát đúng tên nốt để tiến tới: dùng micro hoặc phím ảo, chọn kiểu luyện bạn thích",
 };
 
@@ -50,12 +52,14 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const content = htmlToText(String(lg.content ?? ""));
   const excerpt = htmlToText(String(lg.excerpt ?? ""));
   // Xướng âm không còn dùng người que: tên cũ lưu trong bài được hiện theo tên mới.
-  const mods = lessonModuleOrder(lg.modules).map((m) => (m.key === "solfege" ? { ...m, name: m.name.replace(/\s*[–-]\s*Người que\s*$/i, ""), icon: m.icon === "🏃" || !m.icon ? "🎤" : m.icon } : m));
+  const mods = lessonModuleOrder(lg.modules).map((m) =>
+    m.key === "solfege" ? { ...m, name: m.name.replace(/\s*[–-]\s*Người que\s*$/i, ""), icon: m.icon === "🏃" || !m.icon ? "🎤" : m.icon }
+      : m.key === "drum" && /^HỌC TRỐNG/i.test(m.name) ? { ...m, name: "Học trống" } : m);
   const ready = mods.filter((m) => READY.has(m.key));
   const pending = mods.filter((m) => !READY.has(m.key));
   const numbered = ready.length > 1;
-  const solfegeConfig = JSON.parse(clientModuleConfig(id, "solfege", moduleContent(lg.modules, "solfege")));
-  if (objs.has("solfege-score")) solfegeConfig.xml = `/api/bai-hoc/${encodeURIComponent(id)}/mo-dun/solfege/xml/ban-nhac`;
+  const solfegeConfig = moduleClientConfig(id, "solfege", lg.modules, objs);
+  const drumConfig = moduleClientConfig(id, "drum", lg.modules, objs);
 
   return (
     <main className="wide lesson-page">
@@ -95,6 +99,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           {m.key === "note" && (content ? <p className="lesson-content">{content}</p> : <p className="muted">Chưa có ghi chú.</p>)}
           {m.key === "whiteboard" && <Whiteboard />}
           {m.key === "solfege" && <SolfegeTrainer config={solfegeConfig} />}
+          {m.key === "drum" && <DrumStudio config={drumConfig} lessonTempo={lesson.tempo} />}
         </section>
       ))}
       {ready.length === 0 && <p className="muted">Bài này chưa bật phần nào chạy được trên web mới.</p>}

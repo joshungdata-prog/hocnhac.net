@@ -1,0 +1,10 @@
+HocNhac Standard Drum Sample Pack V1
+
+These 50 OGG files were generated as audio renderings of notes 35-59, velocities 62 and 115, from:
+TimGM6mb.sf2 (TimGM6mb SoundFont, MuseScore 1.3 / Debian timgm6mb-soundfont 1.3-5).
+Authors and rights: Tim Brechbill (2004), David Bolton (2010).
+License: GNU General Public License, Version 2 (GPL-2). See LICENSE-GPL-2.txt.
+Original upstream: https://timbrechbill.com/saxguru/Timidity.php
+Debian source information: https://packages.debian.org/timgm6mb-soundfont
+
+This SoundFont and these derived rendered samples are NOT Musicca assets and do not purport to sound identical to Musicca's sampler. This pack is intentionally separate from the main HocNhac source code and can be replaced with appropriately licensed studio recordings. Use/distribution must comply with GPL-2 requirements. To reproduce rendered samples, use the TimGM6mb SoundFont and a GM percussion channel 10 synthesizer (note values 35-59, velocities 62/115); encode the stereo 44.1 kHz audio as OGG Vorbis.

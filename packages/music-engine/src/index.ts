@@ -15,3 +15,4 @@ export { filterHandXml, transposeXml, displayXml, LYRIC_COLOR, NOTE_NAME_COLOR, 
 export { detectPitch, freqToNote, midiToFreq, midiName, tapTempo, metronomeTick, tempoMarking, type NoteInfo, type MetronomeConfig, type MetronomeTick } from "./tools/tools";
 export { buildStaffModel, staffPosition, midiToStep, flagCount, typeFromTicks, keySignaturePositions, type StaffModel, type StaffTrack, type StaffEvent } from "./staff";
 export { SOLFEGE_NAMES, solfegeName, solfegeNameOctave, solfegeLanes, demoLane, solfegePitch, matchSungPitch, MicStabilizer, SolfegeGame, INTRO_MS, type SolfegeNote, type SolfegeLane, type ReadingMode, type WrongPolicy, type GamePhase, type GameSound } from "./solfege";
+export { DRUM_GM, GM_DRUM, DRUM_LABELS, DRUM_KEYS, PAD_OF, classifyDrum, drumOf, drumHits, drumTimeline, judgeDrumHit, demoDrumXml, type DrumKey, type DrumHit } from "./drums";

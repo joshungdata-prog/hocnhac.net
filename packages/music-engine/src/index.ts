@@ -2,7 +2,9 @@ export * from "./types";
 export { parseMusicXml, parseMusicXmlDocument, ScoreParseError } from "./parse";
 export { unrollMeasures } from "./unroll";
 export {
-  buildTimeline, tickToSeconds, secondsToTick, stepIndexAt, writtenTempoAt, DEFAULT_BPM,
-  type TimelineOptions,
+  buildTimeline, beatTicks, tickToSeconds, secondsToTick, stepIndexAt, writtenTempoAt, DEFAULT_BPM,
+  type TimelineOptions, type Beat,
 } from "./timeline";
 export { extractMxl, isZip } from "./mxl";
+export { PianoSampler, click, type Instrument } from "./audio/sampler";
+export { Transport, type TransportOptions, type MediaTrack, type TransportState } from "./audio/transport";

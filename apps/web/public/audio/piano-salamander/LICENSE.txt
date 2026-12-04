@@ -1,0 +1,4 @@
+Salamander Grand Piano (Yamaha C5), recorded by Alexander Holm.
+Licence: Creative Commons Attribution 3.0 - https://creativecommons.org/licenses/by/3.0/
+Source of the MP3 set: https://github.com/Tonejs/audio (salamander). 30 samples, one every 3 semitones (A0..C8).
+Please keep this notice (attribution) when you distribute the app.

@@ -6,6 +6,12 @@ export const DEFAULT_BPM = 120;
 export interface TimelineOptions {
   /** Bè/khuông của giai điệu cho viên bi. Mặc định bè 0, khuông 0. */
   melody?: { part: number; staff: number };
+  /**
+   * Bỏ qua tempo ghi trong bản nhạc và dùng một tempo cố định cho cả bài.
+   * Bản V10.14F phát mọi bài theo tempo của bài học (lessons.tempo), và beat/vocal
+   * được căn theo cách đó, nên trang bài học truyền giá trị này để giữ khớp.
+   */
+  fixedBpm?: number;
 }
 
 /** Tempo đang có hiệu lực tại một tick của bản viết. */
@@ -36,8 +42,8 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
   for (const occ of occurrences) {
     const m = score.measures[occ.measure];
     const offset = occ.playTick - m.startTick;
-    tempoRaw.push({ playTick: occ.playTick, bpm: writtenTempoAt(score, m.startTick) });
-    for (const t of score.tempos) {
+    tempoRaw.push({ playTick: occ.playTick, bpm: opts.fixedBpm ?? writtenTempoAt(score, m.startTick) });
+    if (!opts.fixedBpm) for (const t of score.tempos) {
       if (t.tick > m.startTick && t.tick < m.startTick + m.durationTicks) {
         tempoRaw.push({ playTick: t.tick + offset, bpm: t.bpm });
       }
@@ -159,4 +165,31 @@ export function stepIndexAt(tl: Timeline, tick: number): number {
     else hi = mid - 1;
   }
   return lo;
+}
+
+export interface Beat {
+  playTick: number;
+  /** Phách đầu ô nhịp. */
+  downbeat: boolean;
+  measure: number;
+}
+
+/**
+ * Các phách trên trục phát (cho metronome và count-in). Ô thiếu phách (pickup)
+ * được căn theo cuối ô, như bản cũ.
+ */
+export function beatTicks(score: Score, tl: Timeline): Beat[] {
+  const beats: Beat[] = [];
+  for (const occ of tl.occurrences) {
+    const m = score.measures[occ.measure];
+    const unit = Math.round((4 * PPQ) / m.timeSignature.beatType);
+    const end = occ.playTick + occ.durationTicks;
+    if (m.implicit) {
+      const first = end - Math.floor(occ.durationTicks / unit) * unit;
+      for (let t = first; t < end; t += unit) beats.push({ playTick: t, downbeat: false, measure: occ.measure });
+    } else {
+      for (let t = occ.playTick, i = 0; t < end; t += unit, i++) beats.push({ playTick: t, downbeat: i === 0, measure: occ.measure });
+    }
+  }
+  return beats;
 }

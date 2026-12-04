@@ -5,6 +5,7 @@ import ScorePreview from "./ScorePreview";
 import ShareDialog from "./ShareDialog";
 import WorksView from "./WorksView";
 import CollectionsView from "./CollectionsView";
+import AdminView from "./AdminView";
 import { api, uploadFile } from "./uploader";
 
 interface Lib { id: string; kind: string; name: string; ownerName: string | null; mine: boolean }
@@ -18,7 +19,7 @@ interface Item {
 }
 type Detail = Omit<Item, "lessons"> & {
   originalName: string | null; sha256: string | null; folders: { id: string; name: string }[]; lessons: { id: string; title: string; roles: string[] }[];
-  favorite: boolean; canShare: boolean; workInfo: WorkInfo | null; parts: { name: string | null; instrument: string | null; staves: number }[];
+  favorite: boolean; canShare: boolean; workInfo: WorkInfo | null; tags: string[]; categoryIds: string[]; parts: { name: string | null; instrument: string | null; staves: number }[];
 };
 interface WorkInfo { work: { id: string; title: string; composer: string | null } | null; arrangement: { id: string; name: string } | null; suggestions: { id: string; title: string; composer: string | null }[] }
 interface Upload { key: string; name: string; size: number; sent: number; state: "wait" | "up" | "done" | "error"; msg?: string; assetId?: string }
@@ -243,6 +244,7 @@ export default function MediaLibrary({ role }: { role: string }) {
         <NavItem depth={0} active={scope === "recent"} icon="🕘" label="Gần đây" onClick={() => go("recent")} />
         <NavItem depth={0} active={scope === "review"} icon="⚪" label={`Chờ phân loại${tree?.counts.review ? ` (${tree.counts.review})` : ""}`} onClick={() => go("review")} />
         <NavItem depth={0} active={scope === "trash"} icon="🗑" label={`Thùng rác${tree?.counts.trash ? ` (${tree.counts.trash})` : ""}`} onClick={() => go("trash")} />
+        {role === "admin" && <NavItem depth={0} active={scope === "admin"} icon="⚙" label="Quản trị thư viện" onClick={() => go("admin")} />}
         <div className="mlib-nav-h">Thư viện</div>
         {tree?.libraries.map((l) => (
           <div key={l.id}>
@@ -282,7 +284,7 @@ export default function MediaLibrary({ role }: { role: string }) {
             )}
           </div>
         )}
-        {scope === "works" ? <WorksView q={qDebounced} bump={bump} onOpenAsset={(id) => setSel(id)} /> : scope === "collections" ? (
+        {scope === "admin" && role === "admin" ? <AdminView onTreeChanged={() => void loadTree()} /> : scope === "works" ? <WorksView q={qDebounced} bump={bump} onOpenAsset={(id) => setSel(id)} /> : scope === "collections" ? (
           <CollectionsView bump={bump} onOpenAsset={(id) => setSel(id)} onShare={(t) => setShareTarget(t)} />
         ) : (<>
         <div className="mlib-head">
@@ -381,6 +383,7 @@ export default function MediaLibrary({ role }: { role: string }) {
           {!detail ? <p className="muted">Đang tải…</p> : (
             <DetailPane
               d={detail}
+              cats={tree?.categories ?? []}
               myFolders={(tree?.folders ?? []).filter((f) => role === "admin" || tree?.libraries.find((l) => l.id === f.libraryId)?.mine)}
               onChanged={refresh}
               onClosed={() => {
@@ -412,7 +415,7 @@ function NavItem(p: { depth: number; active: boolean; icon: string; label: strin
   );
 }
 
-function DetailPane({ d, myFolders, onChanged, onClosed, onShare }: { d: Detail; myFolders: Folder[]; onChanged: () => void; onClosed: () => void; onShare: () => void }) {
+function DetailPane({ d, cats, myFolders, onChanged, onClosed, onShare }: { d: Detail; cats: Cat[]; myFolders: Folder[]; onChanged: () => void; onClosed: () => void; onShare: () => void }) {
   const src = `/api/thu-vien/assets/${encodeURIComponent(d.id)}/file`;
   const base = `/api/thu-vien/assets/${encodeURIComponent(d.id)}`;
   const [title, setTitle] = useState(d.title);
@@ -512,6 +515,7 @@ function DetailPane({ d, myFolders, onChanged, onClosed, onShare }: { d: Detail;
         {d.sha256 && (<><dt>Mã kiểm tra</dt><dd className="mono">{d.sha256.slice(0, 16)}…</dd></>)}
         {d.createdAt && (<><dt>Ngày tải lên</dt><dd>{d.createdAt.slice(0, 10)}</dd></>)}
       </dl>
+      {!d.deletedAt && <TagSection d={d} cats={cats} onChanged={onChanged} />}
       {d.workInfo && <WorkSection d={d} onChanged={onChanged} />}
       {!d.deletedAt && <VersionSection d={d} onChanged={onChanged} />}
       <h3>Bài học đang dùng ({d.lessons.length})</h3>
@@ -724,6 +728,63 @@ function VersionSection({ d, onChanged }: { d: Detail; onChanged: () => void }) 
           {err && <p className="err">{err}</p>}
         </div>
       )}
+    </>
+  );
+}
+
+/** Danh mục và thẻ của tài nguyên (đặc tả mục IV: phân loại đa chiều). */
+function TagSection({ d, cats, onChanged }: { d: Detail; cats: Cat[]; onChanged: () => void }) {
+  const base = `/api/thu-vien/assets/${encodeURIComponent(d.id)}`;
+  const [tagText, setTagText] = useState(d.tags.join(", "));
+  const [q, setQ] = useState("");
+  const [err, setErr] = useState("");
+  useEffect(() => setTagText(d.tags.join(", ")), [d.id, d.tags]);
+  const paths = useMemo(() => {
+    const byId = new Map(cats.map((c) => [c.id, c]));
+    const path = (c: Cat) => {
+      const out = [c.name];
+      for (let p = c.parentId ? byId.get(c.parentId) : undefined, k = 0; p && k < 10; p = p.parentId ? byId.get(p.parentId) : undefined, k++) out.unshift(p.name);
+      return out.join(" › ");
+    };
+    return new Map(cats.map((c) => [c.id, path(c)]));
+  }, [cats]);
+  const matches = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    if (n.length < 2) return [];
+    const strip = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
+    return [...paths.entries()].filter(([id, p]) => !d.categoryIds.includes(id) && strip(p).includes(strip(n))).slice(0, 8);
+  }, [q, paths, d.categoryIds]);
+  const run = async (fn: () => Promise<unknown>) => {
+    setErr("");
+    try {
+      await fn();
+      onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const setCats = (ids: string[]) => run(() => api(base, "PATCH", { categoryIds: ids }));
+  const saveTags = () => {
+    const next = tagText.split(",").map((t) => t.trim()).filter(Boolean);
+    if (next.join("|") !== d.tags.join("|")) void run(() => api(`${base}/tags`, "PUT", { tags: next }));
+  };
+  return (
+    <>
+      <h3>Danh mục & thẻ</h3>
+      <div className="small">
+        {d.categoryIds.length ? d.categoryIds.map((id) => (
+          <span key={id} className="chip">{paths.get(id) ?? id}{d.can.edit && <button type="button" className="ghost" onClick={() => setCats(d.categoryIds.filter((x) => x !== id))} aria-label="Bỏ danh mục">×</button>}</span>
+        )) : <span className="muted">Chưa có danh mục.</span>}
+        {d.can.edit && (
+          <>
+            <input className="mini-input" placeholder="Thêm danh mục: gõ để tìm (ví dụ: mùa vọng)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm danh mục" />
+            {matches.length > 0 && <ul className="pick-list">{matches.map(([id, p]) => <li key={id}><button type="button" className="linkish" onClick={() => { setQ(""); void setCats([...d.categoryIds, id]); }}>{p}</button></li>)}</ul>}
+            <input className="mini-input" placeholder="Thẻ, cách nhau bằng dấu phẩy" value={tagText} onChange={(e) => setTagText(e.target.value)} onBlur={saveTags} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()} aria-label="Thẻ" />
+          </>
+        )}
+        {!d.can.edit && d.tags.length > 0 && <p>{d.tags.map((t) => <span key={t} className="chip">#{t}</span>)}</p>}
+      </div>
+      {err && <p className="err small">{err}</p>}
     </>
   );
 }

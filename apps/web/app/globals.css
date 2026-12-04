@@ -245,3 +245,6 @@ main.wide { max-width: 1200px; }
 .mlib .page-input { width: 64px; padding: 4px 6px; font-size: 13px; }
 .mlib-naming.inline { flex: 1; margin: 0; }
 .mlib-naming select { padding: 7px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: 14px; }
+.ver-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.ver-row select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 13px; max-width: 150px; }
+.mlib .check.indent { padding-left: 22px; }

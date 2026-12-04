@@ -513,6 +513,7 @@ function DetailPane({ d, myFolders, onChanged, onClosed, onShare }: { d: Detail;
         {d.createdAt && (<><dt>Ngày tải lên</dt><dd>{d.createdAt.slice(0, 10)}</dd></>)}
       </dl>
       {d.workInfo && <WorkSection d={d} onChanged={onChanged} />}
+      {!d.deletedAt && <VersionSection d={d} onChanged={onChanged} />}
       <h3>Bài học đang dùng ({d.lessons.length})</h3>
       {d.lessons.length ? (
         <ul className="small">
@@ -612,6 +613,117 @@ function WorkSection({ d, onChanged }: { d: Detail; onChanged: () => void }) {
         </div>
       )}
       {err && <p className="err small">{err}</p>}
+    </>
+  );
+}
+
+interface Versions { current: string | null; versions: { id: string; versionNo: number; note: string | null; createdAt: string; size: number | null; ext: string | null; pinnedLessons: number }[]; lessons: { id: string; title: string; pinnedVersionId: string | null }[] }
+
+/** Phiên bản file: tải bản mới có kiểm soát, không tự đổi mọi bài học (đặc tả mục V). */
+function VersionSection({ d, onChanged }: { d: Detail; onChanged: () => void }) {
+  const base = `/api/thu-vien/assets/${encodeURIComponent(d.id)}/versions`;
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState<Versions | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [mode, setMode] = useState<"none" | "all" | "some">("none");
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState("");
+  const [sent, setSent] = useState<number | null>(null);
+  const [err, setErr] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const load = useCallback(async () => {
+    try {
+      setV(await api<Versions>(base, "GET"));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }, [base]);
+  useEffect(() => {
+    if (open) void load();
+  }, [open, load]);
+  const upload = async () => {
+    if (!file) return;
+    setErr("");
+    setSent(0);
+    try {
+      await uploadFile(file, {
+        onProgress: setSent,
+        complete: { replaceAssetId: d.id, note, updateLessons: mode === "some" ? [...chosen] : mode },
+      });
+      setFile(null);
+      setNote("");
+      await load();
+      onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setSent(null);
+  };
+  const run = async (fn: () => Promise<unknown>) => {
+    setErr("");
+    try {
+      await fn();
+      await load();
+      onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  return (
+    <>
+      <h3><button type="button" className="linkish" onClick={() => setOpen((x) => !x)}>{open ? "▾" : "▸"} Phiên bản file</button></h3>
+      {open && (
+        <div className="small">
+          {v?.versions.map((x) => (
+            <div key={x.id} className="ver-row">
+              <span>
+                <strong>Bản {x.versionNo}</strong>{x.id === v.current && <span className="badge gray">Đang dùng</span>} <span className="muted">{x.createdAt.slice(0, 10)} · {fmtSize(x.size)}{x.note ? ` · ${x.note}` : ""}{x.pinnedLessons ? ` · ${x.pinnedLessons} bài ghim bản này` : ""}</span>
+              </span>
+              {x.id !== v.current && d.can.edit && <button type="button" className="ghost small" onClick={() => confirm(`Quay về bản ${x.versionNo}? Bài học đang ghim bản khác giữ nguyên.`) && run(() => api(base, "POST", { restore: x.id }))}>Dùng lại</button>}
+            </div>
+          ))}
+          {v && v.lessons.length > 0 && (
+            <>
+              <p className="muted">Bài học dùng file này:</p>
+              {v.lessons.map((l) => (
+                <div key={l.id} className="ver-row">
+                  <span>{l.title}</span>
+                  <select value={l.pinnedVersionId ?? ""} disabled={!d.can.edit} onChange={(e) => run(() => api(base, "POST", { pin: { lessonId: l.id, versionId: e.target.value || null } }))} aria-label={`Phiên bản cho ${l.title}`}>
+                    <option value="">Theo bản mới nhất</option>
+                    {v.versions.map((x) => <option key={x.id} value={x.id}>Giữ bản {x.versionNo}</option>)}
+                  </select>
+                </div>
+              ))}
+            </>
+          )}
+          {d.can.edit && (
+            <div className="card mlib-form">
+              <strong>Tải phiên bản mới</strong>
+              <input ref={input} type="file" hidden accept={d.ext ? `.${d.ext}` : undefined} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <div className="tool-actions"><button type="button" className="ghost small" onClick={() => input.current?.click()}>{file ? file.name : "Chọn file…"}</button></div>
+              {file && (
+                <>
+                  <input className="mini-input" placeholder="Ghi chú (ví dụ: sửa nốt ô 12)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} />
+                  {v && v.lessons.length > 0 && (
+                    <fieldset className="flags">
+                      <legend>Bài học đang dùng</legend>
+                      <label className="check"><input type="radio" checked={mode === "none"} onChange={() => setMode("none")} /><span>Giữ bản cũ cho mọi bài (an toàn)</span></label>
+                      <label className="check"><input type="radio" checked={mode === "all"} onChange={() => setMode("all")} /><span>Cập nhật mọi bài sang bản mới</span></label>
+                      <label className="check"><input type="radio" checked={mode === "some"} onChange={() => setMode("some")} /><span>Chỉ cập nhật các bài chọn dưới đây</span></label>
+                      {mode === "some" && v.lessons.map((l) => (
+                        <label key={l.id} className="check indent"><input type="checkbox" checked={chosen.has(l.id)} onChange={(e) => setChosen((s) => { const n = new Set(s); if (e.target.checked) n.add(l.id); else n.delete(l.id); return n; })} /><span>{l.title}</span></label>
+                      ))}
+                    </fieldset>
+                  )}
+                  {sent !== null && <progress max={file.size} value={sent} style={{ width: "100%" }} />}
+                  <div className="tool-actions"><button type="button" onClick={upload} disabled={sent !== null}>Tải lên làm bản mới</button></div>
+                </>
+              )}
+            </div>
+          )}
+          {err && <p className="err">{err}</p>}
+        </div>
+      )}
     </>
   );
 }

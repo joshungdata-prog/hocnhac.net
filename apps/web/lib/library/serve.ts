@@ -32,10 +32,16 @@ export async function lessonObjects(lessonId: string): Promise<Map<string, Stora
     if (!links.length) return out;
     const assets = await db.select().from(schema.mediaAssets).where(and(inArray(schema.mediaAssets.id, links.map((l) => l.assetId)), isNull(schema.mediaAssets.deletedAt)));
     if (!assets.length) return out;
-    const objs = await db.select().from(schema.storageObjects).where(inArray(schema.storageObjects.id, assets.map((a) => a.storageObjectId)));
-    const assetObj = new Map(assets.map((a) => [a.id, objs.find((o) => o.id === a.storageObjectId)]));
+    // Bài được ghim vào một phiên bản cũ thì lấy file của phiên bản đó, không theo bản mới nhất.
+    const pinned = links.filter((l) => l.versionId).map((l) => l.versionId!) as string[];
+    const versions = pinned.length ? await db.select().from(schema.assetVersions).where(inArray(schema.assetVersions.id, pinned)) : [];
+    const objIds = [...assets.map((a) => a.storageObjectId), ...versions.map((v) => v.storageObjectId)];
+    const objs = await db.select().from(schema.storageObjects).where(inArray(schema.storageObjects.id, objIds));
     for (const l of links) {
-      const o = assetObj.get(l.assetId);
+      const a = assets.find((x) => x.id === l.assetId);
+      if (!a) continue;
+      const v = l.versionId ? versions.find((x) => x.id === l.versionId && x.assetId === a.id) : null;
+      const o = objs.find((x) => x.id === (v?.storageObjectId ?? a.storageObjectId));
       if (o && !out.has(l.role)) out.set(l.role, o);
     }
   } catch {

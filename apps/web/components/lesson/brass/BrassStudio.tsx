@@ -7,10 +7,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   beatTicks, BrassGate, brassFingering, brassParts, brassPitch, brassSteps, buildTimeline, CountVoice, demoBrassXml, drumHits, drumTimeline,
-  extractMxl, isZip, parseMusicXml, PPQ, Transport, WOODWIND_KEYS, type BrassPartConfig, type BrassPartInfo, type BrassStep, type Note, type Score, type Timeline,
+  extractMxl, isZip, parseMusicXml, PPQ, readNoteOf, Transport, WOODWIND_KEYS, type BrassPartConfig, type ReadNote, type BrassPartInfo, type BrassStep, type Note, type Score, type Timeline,
 } from "@hocnhac/music-engine";
 import TimelineView, { type TimelineSource } from "@/components/player/TimelineView";
 import BrassInstrument, { fingeringText } from "./BrassInstrument";
+import { VoiceReader } from "./reader";
 import { BrassSampler } from "./sampler";
 
 export interface BrassConfig {
@@ -35,6 +36,7 @@ interface Engine {
   durations: Map<number, number>;
   ctx: AudioContext | null;
   sampler: BrassSampler | null;
+  reader: VoiceReader | null;
   voice: CountVoice | null;
   metroBus: GainNode | null;
   transport: Transport | null;
@@ -111,6 +113,8 @@ export default function BrassStudio({ config, lessonTempo }: { config: BrassConf
   const [calm, setCalm] = useState(false);
   // Luyện kèn.
   const [practice, setPractice] = useState(false);
+  /** Đọc nhạc: bè kèn hát tên nốt bằng giọng xướng âm. */
+  const [reading, setReading] = useState<"off" | "loading" | "on">("off");
   const [target, setTarget] = useState(-1);
   const [tuner, setTuner] = useState<{ cents: number | null; hz: number | null; state: "idle" | "listen" | "good" | "bad" | "release" }>({ cents: null, hz: null, state: "idle" });
   const [score, setScore] = useState({ ok: 0, wrong: 0 });
@@ -147,7 +151,7 @@ export default function BrassStudio({ config, lessonTempo }: { config: BrassConf
         if (cancelled) return;
         eng.current = {
           score: sc, tl, playTl, parts: info, steps: info.map((p) => (p.pitched ? brassSteps(sc, tl, p.index) : [])),
-          byId: new Map(sc.notes.map((n) => [n.id, n])), durations: new Map(tl.notes.map((n) => [n.noteId, n.durationTicks])), ctx: null, sampler: null, voice: null, metroBus: null, transport: null,
+          byId: new Map(sc.notes.map((n) => [n.id, n])), durations: new Map(tl.notes.map((n) => [n.noteId, n.durationTicks])), ctx: null, sampler: null, reader: null, voice: null, metroBus: null, transport: null,
         };
         const xmlBpm = Math.round(tl.tempo[0]?.bpm || 90);
         const start = clamp(Math.round((demo ? 0 : Number(config.bpm)) || xmlBpm || lessonTempo || 90), 30, 220);
@@ -401,6 +405,47 @@ export default function BrassStudio({ config, lessonTempo }: { config: BrassConf
     gate.current.setTarget(null);
   }, [selected, stopMic]);
 
+  const toggleReading = useCallback(async () => {
+    if (reading === "loading") return;
+    const ee = await ensureAudio();
+    if (!ee?.sampler || !ee.ctx) return;
+    const t = ee.transport;
+    const resume = t?.state === "playing";
+    if (resume) t!.pause();
+    if (reading === "on") {
+      ee.sampler.reading = null;
+      setReading("off");
+      setFeedback("Đã tắt Đọc nhạc, bè kèn phát lại tiếng kèn.");
+      if (resume) t!.play();
+      return;
+    }
+    const pitched = new Set(ee.parts.filter((p) => p.pitched && p.visible).map((p) => p.index));
+    if (!pitched.size) {
+      setFeedback("Bản nhạc không có bè cao độ để đọc nhạc.");
+      return;
+    }
+    setReading("loading");
+    setFeedback("Đang tải giọng xướng âm tiếng Việt…");
+    try {
+      const notes = new Map<number, ReadNote>();
+      for (const n of ee.tl.notes) {
+        if (!pitched.has(n.part) || notes.has(n.noteId)) continue;
+        const src = ee.byId.get(n.noteId);
+        if (src && src.midi !== null && !src.unpitched) notes.set(n.noteId, readNoteOf(src, n.midi));
+      }
+      if (!ee.reader) ee.reader = new VoiceReader(ee.ctx, (part) => ee.sampler!.busOf(part));
+      await ee.reader.prepare([...notes.values()]);
+      ee.sampler.reading = { reader: ee.reader, notes, voices: () => [...pitched].filter((i) => !opt.current.muted.has(i)).length };
+      setReading("on");
+      setFeedback("🗣 Đọc nhạc: bè kèn hát tên nốt Đô Rê Mi theo bản nhạc.");
+      if (resume) t!.play();
+    } catch (err) {
+      ee.sampler.reading = null;
+      setReading("off");
+      setFeedback(err instanceof Error ? err.message : "Chưa tải được giọng đọc nhạc.");
+    }
+  }, [reading, ensureAudio]);
+
   // ---------- Phát ----------
   const togglePlay = useCallback(async () => {
     if (opt.current.practice) {
@@ -603,6 +648,7 @@ export default function BrassStudio({ config, lessonTempo }: { config: BrassConf
           <button type="button" className={loop.a !== null ? "on" : ""} onClick={() => setPoint("a")} disabled={!ready} title="Đặt điểm A (bấm lại để bỏ lặp)">A</button>
           <button type="button" className={loop.b !== null ? "on" : ""} onClick={() => setPoint("b")} disabled={!ready} title="Đặt điểm B để lặp A–B">B</button>
         </span>
+        <button type="button" className={reading === "on" ? "on" : ""} onClick={toggleReading} disabled={!ready || practice || reading === "loading" || !parts.some((p) => p.pitched)} aria-pressed={reading === "on"} aria-busy={reading === "loading"}>🗣 {reading === "loading" ? "Đang tải…" : "Đọc nhạc"}</button>
         <button type="button" className={practice ? "on" : ""} onClick={togglePractice} disabled={!ready || !parts.some((p) => p.pitched)} aria-pressed={practice}>🎤 {practice ? "Đang luyện" : "Luyện kèn"}</button>
         <button type="button" onClick={fullscreen} aria-label="Toàn màn hình">⛶</button>
       </div>

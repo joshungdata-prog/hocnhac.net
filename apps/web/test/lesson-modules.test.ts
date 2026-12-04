@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanModules, clientModuleConfig, defaultModules, mergeModules, moduleClientConfig, moduleConfig, moduleContent, moduleFileValue, setModuleFile } from "@/lib/lesson-modules";
+import { brassEditOf, cleanBrassEdit, setBrassEdit, cleanModules, clientModuleConfig, defaultModules, mergeModules, moduleClientConfig, moduleConfig, moduleContent, moduleFileValue, setModuleFile } from "@/lib/lesson-modules";
 
 const mods = cleanModules([
   { key: "video", name: "Video mẫu", icon: "🎬", enabled: true },
@@ -133,5 +133,25 @@ describe("cấu hình Học kèn", () => {
     expect(cfg.beat).toBe("/api/bai-hoc/lesson_1/mo-dun/brass/beat/beat.mp3");
     expect(cfg.parts).toEqual({ P1: { instrument: "tuba_bb" } });
     expect(moduleClientConfig("lesson_1", "brass", mods, new Set(["brass-score"])).xml).toBe("/api/bai-hoc/lesson_1/mo-dun/brass/xml/thu-vien");
+  });
+});
+
+describe("cấu hình bè Học kèn trong trang soạn bài", () => {
+  const old = [{ key: "brass", name: "Kèn", icon: "🎺", enabled: true, order: 1, content: JSON.stringify({ xml: "uploads/a/x.musicxml", bpm: 81, parts: { P1: { image: "uploads/a/tpt.png", preset: "trumpet" }, P9: { visible: false } } }) }];
+  it("làm sạch dữ liệu gửi lên", () => {
+    const e = cleanBrassEdit({ intro: "x".repeat(3000), parts: { P1: { visible: true, preset: "kazoo", instrument: "tuba_bb", fingering_basis: "sideways", fingerings: { "60": "0", "300": "1", abc: "2", "62": "" } }, "bad id!": { visible: true } } });
+    expect(e.intro.length).toBe(2000);
+    expect(Object.keys(e.parts)).toEqual(["P1"]);
+    expect(e.parts.P1).toEqual({ visible: true, preset: "", instrument: "tuba_bb", fingering_basis: "", fingering_note: "", fingerings: { "60": "0" } });
+  });
+  it("ghi vào cấu hình module, giữ file và trường cũ", () => {
+    const mods = setBrassEdit(old, cleanBrassEdit({ intro: "Chào", parts: { P1: { visible: false, preset: "", instrument: "baritone_tc", fingerings: { "72": "13" } } } }));
+    const c = JSON.parse((mods[0] as { content?: string }).content as string);
+    expect(c.xml).toBe("uploads/a/x.musicxml");
+    expect(c.bpm).toBe(81);
+    expect(c.intro).toBe("Chào");
+    expect(c.parts.P1).toEqual({ image: "uploads/a/tpt.png", visible: false, instrument: "baritone_tc", fingerings: { "72": "13" } });
+    expect(c.parts.P9).toEqual({ visible: false });
+    expect(brassEditOf(mods).parts.P1.instrument).toBe("baritone_tc");
   });
 });

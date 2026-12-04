@@ -12,7 +12,7 @@ import { getDb } from "@/lib/db";
 import { audit, loadAsset, permContext } from "@/lib/library/access";
 import { LibError, nowStr } from "@/lib/library/ops";
 import type { PermUser } from "@/lib/library/permissions";
-import { AUTO_PIANO, cleanModules, defaultModules, mergeModules, MODULE_CATALOG, MODULE_FILE_FIELDS, moduleConfig, setModuleFile, type ModuleFileField, type AutoPianoField } from "@/lib/lesson-modules";
+import { AUTO_PIANO, brassEditOf, cleanBrassEdit, setBrassEdit, type BrassEdit, cleanModules, defaultModules, mergeModules, MODULE_CATALOG, MODULE_FILE_FIELDS, moduleConfig, setModuleFile, type ModuleFileField, type AutoPianoField } from "@/lib/lesson-modules";
 
 const L = schema.lessons;
 const CL = schema.courseLessons;
@@ -169,6 +169,7 @@ export async function lessonForEdit(u: PermUser, id: string) {
       enabled: Number(lg.auto_piano_enabled ?? 0) === 1,
       ...(Object.fromEntries((Object.keys(AUTO_PIANO) as AutoPianoField[]).map((f) => [f, (AUTO_PIANO[f] as readonly string[]).includes(String(lg[`auto_piano_${f}`])) ? String(lg[`auto_piano_${f}`]) : AUTO_PIANO[f][0]])) as Record<AutoPianoField, string>),
     },
+    brass: brassEditOf(lg.modules),
     legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? ""), drumXml: String(moduleConfig(lg.modules, "drum")?.xml ?? ""), drumBeat: String(moduleConfig(lg.modules, "drum")?.beat ?? ""), brassXml: String(moduleConfig(lg.modules, "brass")?.xml ?? ""), brassBeat: String(moduleConfig(lg.modules, "brass")?.beat ?? "") },
   };
 }
@@ -200,6 +201,8 @@ export interface LessonInput {
   files?: Partial<Record<FileField, string | null>>;
   /** Thứ tự và bật/tắt module; không gửi = giữ nguyên. */
   modules?: { key: string; enabled: boolean }[];
+  /** Cấu hình bè Học kèn; không gửi = giữ nguyên. */
+  brass?: BrassEdit;
   /** Chỉ Admin 1 (như bản cũ). */
   autoPiano?: { enabled: boolean } & Partial<Record<AutoPianoField, string>>;
 }
@@ -305,6 +308,7 @@ export async function saveLesson(u: PermUser, input: LessonInput) {
   if (old && hidden("video")) for (const k of ["pdf", "video"]) lg[k] = oldLg[k] ?? "";
   if (old && hidden("lesson")) for (const k of ["xml", "sample", "backing", "tempo", "tempo_start", "tempo_max", "show_measure_numbers", "accuracy"]) lg[k] = oldLg[k];
   if (old && hidden("note")) lg.content = oldLg.content ?? "";
+  if (input.brass && !hidden("brass")) lg.modules = setBrassEdit(cleanModules(lg.modules), cleanBrassEdit(input.brass));
 
   // File chọn từ thư viện.
   const fileChanges: { field: FileField; assetId: string | null }[] = [];

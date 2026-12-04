@@ -20,3 +20,4 @@ export {
   BRASS_PRESETS, BRASS_PROFILES, WOODWIND_KEYS, brassPreset, guessProfile, brassParts, brassFingering, slideFraction, brassSteps, brassPitch, centsOff, BrassGate, demoBrassXml,
   type BrassPreset, type BrassProfile, type BrassPartConfig, type BrassPartInfo, type BrassStep, type FingeringKind, type GateResult,
 } from "./brass";
+export { VOICE_RANGES, voiceGender, readNoteOf, voiceDescriptor, octavePlan, voiceArticulation, type ReadNote, type VoiceDescriptor, type VoiceGender, type VoiceSpeed, type VoiceWord } from "./read-music";

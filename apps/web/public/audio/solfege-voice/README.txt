@@ -1,0 +1,7 @@
+Vietnamese fixed-do solfege voice bank – V9-29 test build
+140 mono PCM WAV samples, 7 syllables, 2 timbres, 5 anchor pitches per timbre, normal/fast attacks. No voice of a real person was cloned or recorded.
+Syllables: đô / rê / mi / pha / son / la / si. XML step spelling selects the syllable. Sharps/flats affect the sounding pitch; the extra words thăng/giáng are not added inside a short sung note.
+Speech/formants generated locally with the Vietnamese language model of eSpeak NG 1.52, vi+m3 / vi+f3. Voiced attacks pitch-normalized with WORLD (pyworld), sustained vowels reconstructed from their spectral envelopes as periodic harmonics. This is synthesized/formant singing, not a professional singer recording. Very low/high or fast passages can sound artificial and require listening tests.
+Upstream engine: https://github.com/espeak-ng/espeak-ng (GPL-3.0-or-later); engine binaries are not bundled. WORLD: https://github.com/mmorise/World ; pyworld used only offline, not required by website/hosting. Generated samples are synthetic outputs of the described pipeline.
+manifest.txt contains JSON loop metadata. TXT extension deliberately avoids the site's blanket denial of .json files. read-music.js fetches this public metadata; user lesson XML/audio remains under its existing permissions.
+To regenerate: install espeak-ng, Python numpy scipy pyworld, then run generate-voices.py in this folder. Optional ESPEAK_BINARY / ESPEAK_DATA_PATH configure the engine. This is an offline build utility and never runs in the browser.

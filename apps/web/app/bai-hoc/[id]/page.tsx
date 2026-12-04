@@ -16,7 +16,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
       <main>
         <div className="card narrow">
           <h1>Chưa mở bài này</h1>
-          <p className="muted">Trên bản thử nghiệm, trình phát mới hiện chỉ mở cho admin và giáo viên sở hữu giáo trình.</p>
+          <p className="muted">Bài này chưa được mở cho tài khoản của bạn. Hãy liên hệ giáo viên hoặc quản trị để được cấp quyền.</p>
           <Link href="/tai-khoan">Quay lại</Link>
         </div>
       </main>

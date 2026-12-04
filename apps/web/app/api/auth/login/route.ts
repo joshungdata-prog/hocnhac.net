@@ -10,14 +10,19 @@ export async function POST(req: Request) {
   const password = String(body.password ?? "");
   if (!login || !password) return NextResponse.json({ ok: false, message: "Nhập số điện thoại/tên đăng nhập và mật khẩu." }, { status: 400 });
 
-  const db = getDb();
   const digits = phoneDigits(login);
   const u = schema.users;
-  const candidates = await db.select().from(u).where(or(
-    eq(sql`LOWER(${u.username})`, login.toLowerCase()),
-    eq(sql`LOWER(${u.email})`, login.toLowerCase()),
-    digits ? eq(u.phone, digits) : sql`FALSE`,
-  )).limit(5);
+  let candidates;
+  try {
+    candidates = await getDb().select().from(u).where(or(
+      eq(sql`LOWER(${u.username})`, login.toLowerCase()),
+      eq(sql`LOWER(${u.email})`, login.toLowerCase()),
+      digits ? eq(u.phone, digits) : sql`FALSE`,
+    )).limit(5);
+  } catch (err) {
+    console.error("[login] Lỗi CSDL:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ ok: false, message: "Hệ thống đang bận, vui lòng thử lại sau." }, { status: 503 });
+  }
 
   for (const user of candidates) {
     if (!matchesLogin(user, login)) continue;

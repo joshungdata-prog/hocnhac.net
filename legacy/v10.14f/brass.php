@@ -1,0 +1,5 @@
+<?php require __DIR__.'/web.php'; $u=web_require(['admin','teacher','student']); ?>
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Học Kèn & Hòa tấu</title><body style="margin:0;background:#e6edf2"><main style="max-width:1440px;margin:auto;padding:12px"><p><a href="learn.php">← Phòng học</a> · Học Kèn & Hòa tấu độc lập</p><p>Chọn MusicXML từ máy để luyện thử. Bài học được cấp quyền, cấu hình bè và Media chung dùng trong Phòng học.</p><input type="file" id="xml" accept=".xml,.musicxml"><div id="app"></div></main><script src="assets/hn-count.js?v=104"></script><script src="lesson-modules/brass/index.js?v=939"></script><script>
+let cleanup=null;document.getElementById('xml').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>20e6){alert('Tối đa 20 MB');return;}cleanup?.();const plugin=TNMLessonPlugins.brass,d={modules:[{key:'brass',content:'{}'}]};
+const reader=await f.text();d.modules[0].content=JSON.stringify({localXML:reader});const app=document.getElementById('app');app.innerHTML=plugin.render(d);cleanup=plugin.mount(app,d);};
+</script></body></html>

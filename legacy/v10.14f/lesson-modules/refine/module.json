@@ -1,0 +1,10 @@
+{
+  "id": "refine",
+  "name": "Hoàn thiện & Củng cố (legacy)",
+  "version": "3.61",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "description": "Module Học Nhạc: Hoàn thiện & Củng cố (legacy)",
+  "compatible_core": "3.63"
+}

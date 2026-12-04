@@ -1,0 +1,10 @@
+{
+  "id": "ai",
+  "name": "Học nhạc cùng trợ lý AI",
+  "version": "3.61",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "description": "Module Học Nhạc: Học nhạc cùng trợ lý AI",
+  "compatible_core": "3.63"
+}

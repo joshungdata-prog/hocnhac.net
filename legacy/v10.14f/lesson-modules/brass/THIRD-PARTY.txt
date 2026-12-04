@@ -1,0 +1,13 @@
+OpenSheetMusicDisplay 1.8.7 — BSD-3-Clause. https://github.com/opensheetmusicdisplay/opensheetmusicdisplay
+License in vendor/OSMD-LICENSE.txt.
+soundfont-player 0.12.0 — MIT, Daniel Gómez Blasco. https://github.com/danigb/soundfont-player
+License in vendor/SOUNDFONT-LICENSE.txt.
+FluidR3_GM soundfont, Frank Wen and contributors; converted to MIDI.js MP3 banks by gleitz/midi-js-soundfonts.
+https://github.com/gleitz/midi-js-soundfonts
+https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/
+Creative Commons Attribution 3.0: https://creativecommons.org/licenses/by/3.0/
+Included banks: trumpet, trombone, tuba, french_horn, alto_sax, tenor_sax, clarinet, flute. No modifications to sample banks.
+Drum playback uses the existing V9-10 Standard sampler and its original licensing files in lesson-modules/drum/.
+Tuba reference images supplied by the user in VÍ DỤ KÈN TUBA.docx, retained for their project.
+Fingering references: https://www.yamaha.com/en/musical_instrument_guide/feature/fingering/
+Trumpet basic fingering lookup is an educational starting point; teacher-configured fingering overrides it.

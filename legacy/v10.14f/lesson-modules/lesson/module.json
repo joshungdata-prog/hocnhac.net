@@ -1,0 +1,10 @@
+{
+  "id": "lesson",
+  "name": "Nội dung bài học",
+  "version": "7.32.0",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "description": "Module Nội dung bài học: hợp âm đỏ nghiêng đồng nhất, tên nốt nhỏ không dấu thăng/giáng, số ngón nhỏ trước nốt.",
+  "compatible_core": "3.63"
+}

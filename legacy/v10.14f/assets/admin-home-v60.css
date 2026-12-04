@@ -1,0 +1,38 @@
+#home{--home-accent:#236f82;--home-soft:#eaf4f7;font-family:'Segoe UI',Arial,sans-serif;color:#243746}
+#home h1,#home h2,#home h3{font-family:inherit;font-weight:700;letter-spacing:0}#home h2{font-size:20px}#home h3{font-size:15px}#home .muted{font-size:12px}
+#home .home-current{border-top:4px solid var(--home-accent)}#home .home-layout-map{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#home .home-layout-step{cursor:pointer;background:#f6fafc;flex:1 1 145px;text-align:left;font:inherit;font-size:12px;color:inherit;min-height:66px}
+#home .home-layout-step.selected{border-color:var(--home-accent);background:var(--home-soft)}#home .home-layout-step small{display:block;color:#73848d;font-size:11px;margin-top:4px}
+#home .builder-shell{grid-template-columns:minmax(170px,1fr) minmax(340px,2fr) minmax(170px,1fr);gap:14px}
+#home .builder-side,#home .builder-inspector{position:sticky;top:14px;grid-column:auto;padding:15px;border-radius:12px}
+#home .builder-canvas-wrap{min-height:0;padding:12px;background:#edf3f6;border-radius:12px}
+#home .builder-top{display:flex;gap:6px;align-items:center;padding-bottom:10px;border-bottom:1px solid #d9e3e9}#home .builder-top .btn{padding:8px 9px;font-size:11px}
+#home .builder-device{margin:0 auto;gap:3px}#home .builder-device .active{background:var(--home-accent)}
+#home .builder-canvas{min-height:250px;box-shadow:none;overflow:visible;border:1px solid #e0e7eb}
+#home .builder-block{padding:13px 14px;border-bottom:1px solid #e3eaee;cursor:pointer;outline:none}
+#home .builder-block.selected{background:#eaf4f7;border-left:3px solid var(--home-accent)}#home .builder-block.disabled{opacity:.5}#home .builder-block h2{font-size:14px;margin:4px 0;line-height:1.4}
+#home .builder-block p{font-size:11px;margin:0;color:#6d7e89}#home .builder-block small{font-size:10px;color:#4c7989;font-weight:700}#home .btools{position:static;opacity:1;float:right}
+#home .btools button{font-size:12px;padding:3px 6px}#home .home-post-chip{display:block;border:1px solid #dce6eb;background:white;border-radius:6px;padding:6px 8px;margin-top:6px;text-align:left;font:inherit;font-size:11px;color:#3c6172;cursor:pointer;width:100%}
+#home .template-list{max-height:460px}#home .template-item{padding:9px;font-size:12px}#home .template-item small{font-size:10px}#home .builder-inspector .formgrid{display:block}#home .builder-inspector label{display:block;margin:10px 0 4px;font-size:11px}#home .builder-inspector .textarea{min-height:70px}
+#home .builder-inspector .toolbar{gap:6px}#home .builder-inspector .btn{font-size:11px}#home #homeDirectEditor{margin-top:18px;border-top:4px solid #3b9679;background:#fff}
+#home #homeDirectContent .panel{box-shadow:none;border-radius:10px}#home #homeEditorSources{display:none}#home .advanced-home{margin-top:14px}#home .advanced-home summary{font-size:12px;background:#f1f5f7}
+#home .home-preview-window{position:relative;overflow:hidden;background:white;border:1px solid #dae5eb;margin-top:10px}#home .home-preview-window iframe{border:0;transform-origin:top left;display:block}
+#home .home-header-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}#home .home-header-fields label{display:block;font-size:12px;margin-bottom:5px}#home .home-header-fields .full{grid-column:1/-1}
+@media(max-width:1100px){#home .builder-shell{grid-template-columns:minmax(150px,1fr) minmax(300px,2fr) minmax(150px,1fr)}#home .builder-top{flex-wrap:wrap}}
+@media(max-width:950px){#home .builder-shell{grid-template-columns:1fr}#home .builder-side,#home .builder-inspector{position:static}#home .template-list{max-height:180px;grid-template-columns:1fr 1fr}#home .builder-canvas-wrap{grid-row:2}#home .home-header-fields{grid-template-columns:1fr}}
+
+#home .builder-device{padding:0 8px;border-left:1px solid #d7e3e9;border-right:1px solid #d7e3e9}
+
+#home .home-block-items{margin-top:8px}#home .home-block-items summary{font-size:11px;color:#236f82;cursor:pointer}
+
+#home #homeDirectEditor,#home #homeDirectContent form{scroll-margin-top:var(--hc-nav-inset,130px)}
+
+/* V3-60: the center column is the page itself, edited inside an isolated frame. */
+#home .builder-canvas{min-height:0;overflow:hidden!important;background:#fff}
+#home .hc-visual-window{width:100%;overflow:hidden;background:#fff}
+#home .hc-visual-window iframe{display:block;border:0;transform-origin:top left;max-width:none!important}
+#home .template-item[draggable="true"]{cursor:grab}#home .template-item[draggable="true"]:active{cursor:grabbing}
+
+#home .builder-shell>*{min-width:0}#home .builder-canvas-wrap,#home .builder-canvas,#home .hc-visual-window{min-width:0;max-width:100%}
+#home .hc-library-system{grid-column:1/-1;min-width:0}#home .template-item{overflow-wrap:anywhere}
+body:has(#home.active) .main{min-width:0;max-width:100%}

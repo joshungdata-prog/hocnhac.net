@@ -1,0 +1,1 @@
+PLUGIN STARTER (disabled). Sao chép folder vao lesson-modules; ID phai duy nhat. Neu muon hien thi tren giao dien, can dang ky module trong luong bai hoc va kiem tra quyen Admin/GV; V3-64 chua tu dong lam buoc nay. KHONG chinh sua du lieu user tu JS.

@@ -1,0 +1,14 @@
+# Hồ sơ chủ dự án cần chuẩn bị
+- [ ] ZIP V10.14F(1).zip nguyên gốc (đã nằm trong legacy của gói FULL).
+- [ ] Backup data/ và uploads/ đầy đủ, bản sao database nếu thực tế có DB; kiểm kê schema, không gửi dữ liệu cá nhân thật nếu không cần.
+- [ ] .htaccess thực tế, cấu hình PHP/hosting/cron đã che secret; danh sách URL, domain/CDN/storage; không gửi mật khẩu/token qua chat.
+- [ ] Tài khoản test admin/GV/HV trên staging, dữ liệu giả lập, quyền và luồng nghiệp vụ.
+- [ ] MusicXML mẫu: repeat/jumps, tuplets, multi voice, pickup, tempo changes, drum percussion, brass transposition, lyrics, fingering; beat/vocal và PDF tương ứng; mẫu lỗi cursor.
+- [ ] Sample âm thanh có quyền phân phối, metadata/giấy phép; logo, font có license, hình nhạc cụ, video mẫu.
+- [ ] Ảnh/video giao diện đang chạy trên PC/iPad/iPhone/Android; danh sách lỗi và chức năng cần giữ.
+- [ ] Dữ liệu SEO (URL, sitemap, Search Console export nếu có), mục tiêu kinh doanh, ngân sách hosting.
+- [ ] Git repo private, staging riêng, backup/restore và rollback được thử; chủ dự án duyệt trước cutover.
+- [x] Bộ nguồn V10.14F(1).zip và video ASA đã nằm trong gói FULL; không cần tải lại riêng.
+- [ ] Bản sao data/ hiện hữu, schema/export DB nếu có, danh mục uploads/URL và quyền, số lượng tài khoản/giáo trình để đối soát; không gửi dữ liệu thật vào chat.
+- [ ] Bộ tuning đàn tranh/nguyệt theo phương pháp giáo viên; mẫu âm chuẩn và thiết bị thử tuner.
+- [ ] Chủ dự án duyệt prototype trang chủ Free Tools, cursor/viên bi, tổng phổ và phân phổ.

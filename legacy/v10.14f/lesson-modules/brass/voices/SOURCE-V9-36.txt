@@ -1,0 +1,4 @@
+Nguồn: tám tệp sạch do.mp3, re.mp3, mi.mp3, fa.mp3, sol.mp3, la.mp3, si.mp3, do2.mp3 do người dùng cung cấp.
+Đồ thấp và Đô cao được chọn làm nguồn phù hợp theo dải. Không dùng bản thu có piano hoặc mẫu cũ.
+Sáu atlas PCM16 mono22050Hz; ba mức âm đầu; nguyên âm nối mềm theo trường độ. Giọng nam giữ bao phổ nguồn, giọng nữ dịch bao phổ nhẹ và cao độ riêng.
+Giữ khóa gốc G/F, tên nốt viết, âm thực chuyển giọng XML và dải giọng V9-35.

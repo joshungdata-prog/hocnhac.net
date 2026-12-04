@@ -1,0 +1,7 @@
+{
+  "appId": "net.hocnhac.app",
+  "appName": "Học Nhạc",
+  "webDir": "www",
+  "server": { "url": "https://hocnhac.net", "cleartext": false },
+  "ios": { "contentInset": "always", "limitsNavigationsToAppBoundDomains": true }
+}

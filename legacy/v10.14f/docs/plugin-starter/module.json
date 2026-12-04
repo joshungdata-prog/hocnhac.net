@@ -1,0 +1,8 @@
+{
+  "id": "my-first-game",
+  "name": "Game học nhạc mới",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "enabled": false,
+  "schema": 1
+}

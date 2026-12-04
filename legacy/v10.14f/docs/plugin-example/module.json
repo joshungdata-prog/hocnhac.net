@@ -1,0 +1,7 @@
+{
+  "id": "my-game",
+  "name": "Trò chơi mới",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "enabled": true
+}

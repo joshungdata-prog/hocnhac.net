@@ -1,0 +1,10 @@
+{
+  "id": "whiteboard",
+  "name": "Bảng trắng",
+  "version": "3.61",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "description": "Module Học Nhạc: Bảng trắng",
+  "compatible_core": "3.63"
+}

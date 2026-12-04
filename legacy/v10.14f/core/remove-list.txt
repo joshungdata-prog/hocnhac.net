@@ -1,0 +1,4 @@
+assets/piano-hand-natural-v54.png
+assets/piano-hand-natural-v55.png
+assets/piano-hand-natural-v54.txt
+assets/piano-hand-natural-v55.txt

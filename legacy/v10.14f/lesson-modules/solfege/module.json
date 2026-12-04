@@ -1,0 +1,9 @@
+{
+  "id": "solfege",
+  "name": "Luyện xướng âm",
+  "version": "4.102.0",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "compatible_core": "3.63"
+}

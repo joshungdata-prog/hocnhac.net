@@ -1,0 +1,52 @@
+# V9-24: keep uploaded lesson XML/audio behind the same authorization as playback.
+<IfModule mod_rewrite.c>
+ RewriteEngine On
+ RewriteRule ^uploads/(.+\.(?:xml|musicxml|mxl|mid|midi|mscz|sib|enc|mp3|wav|ogg|m4a|aac|flac))$ playback_file.php [L,NC,QSD]
+</IfModule>
+Options -Indexes
+DirectoryIndex index.php
+
+<FilesMatch "\.(json|log|sql)$">
+  Require all denied
+</FilesMatch>
+
+# V3 · Nén nội dung text nếu máy chủ hỗ trợ.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/plain text/html text/css text/javascript application/javascript application/json application/xml text/xml image/svg+xml
+</IfModule>
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/plain text/html text/css text/javascript application/javascript application/json application/xml text/xml image/svg+xml
+</IfModule>
+
+# V3 · Cache file tĩnh. Tên file upload có hậu tố riêng nên có thể cache dài an toàn.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
+  ExpiresByType image/webp "access plus 30 days"
+  ExpiresByType image/gif "access plus 30 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType audio/mpeg "access plus 30 days"
+  ExpiresByType audio/ogg "access plus 30 days"
+  ExpiresByType audio/wav "access plus 30 days"
+  ExpiresByType video/mp4 "access plus 30 days"
+  ExpiresByType video/webm "access plus 30 days"
+  ExpiresByType application/pdf "access plus 7 days"
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(?:css|js|png|jpg|jpeg|webp|gif|svg|mp3|wav|ogg|m4a|aac|flac|mp4|webm|mov|pdf|xml|musicxml|mxl|mid|midi|mscz|sib|enc|sf2|sf3)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  <FilesMatch "\.(?:png|jpg|jpeg|webp|gif|svg|mp3|wav|ogg|m4a|aac|flac|mp4|webm|mov)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+# V3-2 · Tên miền chính hocnhac.net. Giữ nguyên đường dẫn + query khi truy cập domain cũ.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^(?:www\.)?hocnhac\.thanhnammusic\.com$ [NC]
+  RewriteRule ^ https://hocnhac.net%{REQUEST_URI} [R=301,L,NE]
+</IfModule>

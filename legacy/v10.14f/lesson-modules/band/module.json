@@ -1,0 +1,10 @@
+{
+  "id": "band",
+  "name": "Band Studio · Tổng phổ & Backing track",
+  "version": "10.1.0",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "description": "Đệm hát, tổng phổ band, tự tạo trống/bass/hợp âm, căn Beat/Vocal theo MusicXML, đếm nhịp giọng nữ.",
+  "compatible_core": "3.63"
+}

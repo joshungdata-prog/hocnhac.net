@@ -1,0 +1,9 @@
+{
+  "id": "drum",
+  "name": "HỌC TRỐNG - Hocnhac.net",
+  "version": "V9-63",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "compatible_core": "3.63"
+}

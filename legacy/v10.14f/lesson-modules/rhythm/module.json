@@ -1,0 +1,10 @@
+{
+  "id": "rhythm",
+  "name": "Kỹ năng tiết tấu",
+  "version": "3.61",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "description": "Module Học Nhạc: Kỹ năng tiết tấu",
+  "compatible_core": "3.63"
+}

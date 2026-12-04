@@ -1,0 +1,10 @@
+{
+  "id": "ear",
+  "name": "Kỹ năng thẩm âm",
+  "version": "3.61",
+  "entry": "index.js",
+  "enabled": true,
+  "schema": 1,
+  "description": "Module Học Nhạc: Kỹ năng thẩm âm",
+  "compatible_core": "3.63"
+}

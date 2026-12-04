@@ -1,0 +1,10 @@
+# Không bao giờ commit dữ liệu thật hoặc bí mật
+data/
+uploads/
+imgcache/
+.env*
+*.sql
+*.sql.gz
+node_modules/
+.next/
+references/

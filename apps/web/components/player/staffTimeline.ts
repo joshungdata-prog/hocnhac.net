@@ -4,7 +4,7 @@
  * Nốt đang vang sáng theo màu của khuông. Chỉ đọc đồng hồ phát.
  */
 import { buildStaffModel, flagCount, keySignaturePositions, tickToSeconds, type Score, type StaffEvent, type StaffModel, type Timeline } from "@hocnhac/music-engine";
-import { GLYPHS } from "./glyphs";
+import { ACC, drawGlyph, FLAG_DOWN, FLAG_UP, glyphWidth, headCode, restCode } from "./notation";
 
 export const STAFF_COLORS = ["#ff8c1a", "#3b9cff", "#22c55e", "#c084fc", "#f43f5e", "#eab308"];
 /** Chiều cao một dải khuông (px) theo bề rộng màn hình. */
@@ -139,63 +139,6 @@ function prepare(score: Score, tl: Timeline): Prepared {
   return p;
 }
 
-const paths = new Map<string, Path2D>();
-function glyphPath(code: string): Path2D | null {
-  let p = paths.get(code);
-  if (p) return p;
-  const gl = GLYPHS[code];
-  if (!gl || typeof Path2D === "undefined") return null;
-  p = new Path2D();
-  const o = gl.o.split(" ");
-  let i = 0;
-  const n = () => Number(o[i++]);
-  while (i < o.length) {
-    const cmd = o[i++];
-    if (cmd === "m") p.moveTo(n(), -n());
-    else if (cmd === "l") p.lineTo(n(), -n());
-    else if (cmd === "q") {
-      const x = n(), y = -n();
-      p.quadraticCurveTo(n(), -n(), x, y);
-    } else if (cmd === "b") {
-      const x = n(), y = -n();
-      const c1x = n(), c1y = -n();
-      p.bezierCurveTo(c1x, c1y, n(), -n(), x, y);
-    }
-  }
-  paths.set(code, p);
-  return p;
-}
-
-function drawGlyph(g: CanvasRenderingContext2D, code: string, x: number, y: number, scale: number) {
-  const p = glyphPath(code);
-  if (!p) return;
-  g.save();
-  g.translate(x, y);
-  g.scale(scale, scale);
-  g.fill(p);
-  g.restore();
-}
-
-const glyphWidth = (code: string, scale: number) => ((GLYPHS[code]?.x1 ?? 0) - (GLYPHS[code]?.x0 ?? 0)) * scale;
-
-function headCode(type: string) {
-  if (type === "whole" || type === "breve") return "v1d";
-  if (type === "half") return "v81";
-  return "vb";
-}
-function restCode(type: string) {
-  switch (type) {
-    case "whole": case "breve": return "v5c";
-    case "half": return "vc";
-    case "quarter": return "v7c";
-    case "eighth": return "va5";
-    case "16th": return "v3c";
-    default: return "v55";
-  }
-}
-const FLAG_UP = ["", "v54", "v3f", "v47", "v47", "v47"];
-const FLAG_DOWN = ["", "v9a", "v8f", "v2a", "v2a", "v2a"];
-const ACC: Record<string, string> = { sharp: "v18", flat: "v44", natural: "v4e", "double-sharp": "v7f", "sharp-sharp": "v7f", "flat-flat": "v26", "double-flat": "v26" };
 
 /** Cửa sổ bên trái: khóa nhạc + hóa biểu, tên khuông. */
 export function staffGutter(w: number) {

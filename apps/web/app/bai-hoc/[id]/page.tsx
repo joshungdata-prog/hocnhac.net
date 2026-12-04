@@ -3,18 +3,20 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { readSession, SESSION_COOKIE } from "@/lib/auth";
 import { loadLessonWithAccess, toPlayerLesson, type LegacyLesson } from "@/lib/lesson";
-import { drivePreview, htmlToText, lessonModuleOrder, videoSource } from "@/lib/lesson-modules";
+import { clientModuleConfig, drivePreview, htmlToText, lessonModuleOrder, moduleContent, videoSource } from "@/lib/lesson-modules";
 import { lessonObjects } from "@/lib/library/serve";
 import LessonPlayer from "@/components/player/LessonPlayer";
 import Whiteboard from "@/components/lesson/Whiteboard";
+import SolfegeTrainer from "@/components/lesson/solfege/SolfegeTrainer";
 
 /** Module đã chạy trên web mới. Module lớn còn lại hiện thẻ "đang chuyển". */
-const READY = new Set(["video", "lesson", "note", "whiteboard"]);
+const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege"]);
 const SUB: Record<string, string> = {
   video: "Video, bản nhạc và hướng dẫn của giáo viên",
   lesson: "Bản nhạc tương tác: nghe, xem bi chạy, luyện theo tempo",
   note: "Ghi chú của bài học",
   whiteboard: "Viết, vẽ, ký hiệu ngay trên bảng (chỉ trên máy này)",
+  solfege: "Hát đúng tên nốt để nhân vật bước tới: dùng micro hoặc phím ảo",
 };
 
 export default async function LessonPage({ params }: { params: Promise<{ id: string }> }) {
@@ -89,6 +91,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           {m.key === "lesson" && (lesson.hasXml ? <LessonPlayer lesson={lesson} /> : <p className="muted">Bài này chưa có file MusicXML.</p>)}
           {m.key === "note" && (content ? <p className="lesson-content">{content}</p> : <p className="muted">Chưa có ghi chú.</p>)}
           {m.key === "whiteboard" && <Whiteboard />}
+          {m.key === "solfege" && <SolfegeTrainer config={JSON.parse(clientModuleConfig(id, "solfege", moduleContent(lg.modules, "solfege")))} />}
         </section>
       ))}
       {ready.length === 0 && <p className="muted">Bài này chưa bật phần nào chạy được trên web mới.</p>}

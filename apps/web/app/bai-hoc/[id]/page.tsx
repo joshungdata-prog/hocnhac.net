@@ -1,0 +1,33 @@
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { readSession, SESSION_COOKIE } from "@/lib/auth";
+import { loadLessonWithAccess, toPlayerLesson } from "@/lib/lesson";
+import LessonPlayer from "@/components/player/LessonPlayer";
+
+export default async function LessonPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const session = await readSession((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!session) redirect("/dang-nhap");
+  const res = await loadLessonWithAccess(id, session);
+  if (res.status === "not_found") notFound();
+  if (res.status === "forbidden") {
+    return (
+      <main>
+        <div className="card narrow">
+          <h1>Chưa mở bài này</h1>
+          <p className="muted">Trên bản thử nghiệm, trình phát mới hiện chỉ mở cho admin và giáo viên sở hữu giáo trình.</p>
+          <Link href="/tai-khoan">Quay lại</Link>
+        </div>
+      </main>
+    );
+  }
+  const lesson = toPlayerLesson(res.row);
+  return (
+    <main className="wide">
+      <p className="crumbs"><Link href="/bai-hoc">← Danh sách bài</Link></p>
+      <h1 className="lesson-title">{lesson.title}</h1>
+      {lesson.hasXml ? <LessonPlayer lesson={lesson} /> : <p className="muted">Bài này chưa có file MusicXML.</p>}
+    </main>
+  );
+}

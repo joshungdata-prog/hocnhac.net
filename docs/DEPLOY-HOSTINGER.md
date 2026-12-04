@@ -28,11 +28,16 @@ Tự nhập trên hPanel, không gửi qua chat.
 | DB_USER | u770979470_hocnhacnew |
 | DB_PASSWORD | mật khẩu database |
 | SESSION_SECRET | chuỗi ngẫu nhiên ≥ 32 ký tự (khác mật khẩu DB) |
+| MEDIA_BASE_URL | `https://hocnhac.net` (nơi có thư mục uploads/ của web PHP; trình phát lấy bản nhạc, beat, vocal từ đây sau khi kiểm tra quyền) |
 
 Sau khi đổi biến: restart app.
+
+Tùy chọn thay cho MEDIA_BASE_URL: `MEDIA_ROOT` = đường dẫn thư mục chứa `uploads/` trên cùng hosting
+(ví dụ `/home/u770979470/domains/hocnhac.net/public_html`), đọc file trực tiếp, nhanh hơn.
 
 ## 4. Kiểm tra
 - Mở `https://<subdomain>/dang-nhap`, đăng nhập bằng SĐT + mật khẩu đang dùng trên hocnhac.net.
 - Lỗi "Hệ thống đang bận" = app không kết nối được DB: kiểm tra DB_HOST/USER/PASSWORD.
+- Trình phát mới (admin): `https://<subdomain>/bai-hoc` → chọn bài. Báo "Không tải được bản nhạc" = kiểm tra MEDIA_BASE_URL.
 
 Giới hạn gói (Hostinger): mỗi request tối đa 120 giây; tổng 120 tiến trình/luồng cho cả gói (một app Next.js dùng khoảng 10–11).

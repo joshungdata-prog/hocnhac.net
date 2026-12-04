@@ -1,0 +1,19 @@
+{
+  "name": "hocnhac-v11",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*", "tools/*"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "npm run dev -w @hocnhac/web",
+    "build": "npm run build -w @hocnhac/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:push": "npm run push -w @hocnhac/db",
+    "migrate:dry": "npm run dry -w @hocnhac/migrate --",
+    "migrate:apply": "npm run apply -w @hocnhac/migrate --"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.20.7"
+  }
+}

@@ -8,3 +8,7 @@ imgcache/
 node_modules/
 .next/
 references/
+*.tsbuildinfo
+next-env.d.ts
+migration-reports/
+!.env.example

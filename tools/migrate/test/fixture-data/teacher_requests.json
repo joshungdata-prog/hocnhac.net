@@ -1,0 +1,2 @@
+[{"id":"areq_1","type":"student_access","user_id":"usr_hv000002","student_id":"usr_hv000002","status":"pending","created_at":"2025-03-02T08:00:00+07:00"},
+ {"id":"areq_2","type":"student_access","user_id":"usr_deleted","status":"pending"}]

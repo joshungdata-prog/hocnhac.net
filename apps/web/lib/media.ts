@@ -1,4 +1,5 @@
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
+import os from "node:os";
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -41,8 +42,68 @@ export function mimeFor(file: string) {
  * Lấy file học liệu: ưu tiên thư mục MEDIA_ROOT (chứa uploads/ của web PHP, cùng hosting),
  * nếu không có thì tải qua MEDIA_BASE_URL (ví dụ https://hocnhac.net). Chỉ gọi sau khi đã kiểm tra quyền.
  */
+/**
+ * Thư mục chứa uploads/ trên cùng máy: MEDIA_ROOT nếu có; nếu không, thử đường dẫn
+ * mặc định của Hostinger cho tên miền trong MEDIA_BASE_URL (~/domains/<tên miền>/public_html).
+ */
+export function localMediaRoot(
+  env: Record<string, string | undefined> = process.env,
+  home = os.homedir(),
+  exists: (p: string) => boolean = existsSync,
+  cwd = process.cwd(),
+): string | null {
+  if (env.MEDIA_ROOT) return env.MEDIA_ROOT;
+  let host = "";
+  try {
+    host = env.MEDIA_BASE_URL ? new URL(env.MEDIA_BASE_URL).hostname.replace(/^www\./, "") : "";
+  } catch {
+    host = "";
+  }
+  if (!host) return null;
+  // Thư mục nhà của tài khoản hosting: os.homedir(), hoặc phần trước "/domains/" của thư mục app.
+  const homes = [home, cwd.includes("/domains/") ? cwd.slice(0, cwd.indexOf("/domains/")) : ""].filter(Boolean);
+  for (const h of [...new Set(homes)]) {
+    for (const dir of [path.join(h, "domains", host, "public_html"), path.join(h, "domains", `www.${host}`, "public_html")]) {
+      if (exists(path.join(dir, "uploads"))) return dir;
+    }
+  }
+  return null;
+}
+
+const sameSite = (a: URL, b: URL) => a.protocol === "https:" && a.hostname.replace(/^www\./, "") === b.hostname.replace(/^www\./, "");
+
+/** Tải từ web PHP, cho phép chuyển hướng trong cùng tên miền (hocnhac.net ↔ www.hocnhac.net). */
+async function fetchRemote(url: URL, range: string | null): Promise<{ res: Response | null; detail: string }> {
+  let current = url;
+  for (let hop = 0; hop < 4; hop++) {
+    let res: Response;
+    try {
+      res = await fetch(current, {
+        headers: { "User-Agent": "HocNhac-Webapp/1.0 (+media)", ...(range ? { Range: range } : {}) },
+        redirect: "manual",
+        signal: AbortSignal.timeout(20000),
+      });
+    } catch (err) {
+      return { res: null, detail: err instanceof Error ? err.message : "lỗi mạng" };
+    }
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get("location");
+      const next = loc ? new URL(loc, current) : null;
+      if (!next || !sameSite(next, url)) return { res: null, detail: `chuyển hướng tới ${next?.host ?? "?"}` };
+      current = next;
+      continue;
+    }
+    // Web PHP trả trang HTML (ví dụ "Bạn cần đăng nhập") thay vì file: coi là lỗi.
+    if (res.ok && (res.headers.get("content-type") ?? "").includes("text/html")) {
+      return { res: null, detail: "web cũ trả trang HTML, thường là yêu cầu đăng nhập" };
+    }
+    return { res, detail: `HTTP ${res.status}` };
+  }
+  return { res: null, detail: "chuyển hướng quá nhiều lần" };
+}
+
 export async function fetchUpload(rel: string, range: string | null): Promise<Response> {
-  const root = process.env.MEDIA_ROOT;
+  const root = localMediaRoot();
   const type = mimeFor(rel);
   const headers: Record<string, string> = {
     "Content-Type": type,
@@ -75,9 +136,14 @@ export async function fetchUpload(rel: string, range: string | null): Promise<Re
 
   const baseUrl = process.env.MEDIA_BASE_URL;
   if (!baseUrl) return new Response("Chưa cấu hình MEDIA_ROOT hoặc MEDIA_BASE_URL.", { status: 503 });
+  // Ghi chú cho người quản trị: không thấy thư mục uploads trên cùng hosting nên mới tải qua mạng.
+  const why = "không thấy thư mục uploads trên cùng hosting; ";
   const url = new URL(rel.split("/").map(encodeURIComponent).join("/"), baseUrl.replace(/\/?$/, "/"));
-  const upstream = await fetch(url, { headers: range ? { Range: range } : {}, redirect: "error" }).catch(() => null);
-  if (!upstream || (!upstream.ok && upstream.status !== 206)) return new Response("Không tải được file.", { status: 502 });
+  const { res: upstream, detail } = await fetchRemote(url, range);
+  if (!upstream || (!upstream.ok && upstream.status !== 206)) {
+    console.error("[media] Không tải được", url.pathname, detail);
+    return new Response(`Không tải được file từ ${url.host} (${why}${detail}).`, { status: 502 });
+  }
   for (const h of ["Content-Length", "Content-Range"]) {
     const v = upstream.headers.get(h);
     if (v) headers[h] = v;

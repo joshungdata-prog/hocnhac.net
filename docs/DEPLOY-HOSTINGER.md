@@ -32,12 +32,15 @@ Tự nhập trên hPanel, không gửi qua chat.
 
 Sau khi đổi biến: restart app.
 
-Tùy chọn thay cho MEDIA_BASE_URL: `MEDIA_ROOT` = đường dẫn thư mục chứa `uploads/` trên cùng hosting
-(ví dụ `/home/u770979470/domains/hocnhac.net/public_html`), đọc file trực tiếp, nhanh hơn.
+Cách app lấy học liệu, theo thứ tự:
+1. `MEDIA_ROOT` nếu có = thư mục chứa `uploads/` trên cùng hosting (ví dụ `/home/u770979470/domains/hocnhac.net/public_html`).
+2. Tự dò `~/domains/<tên miền trong MEDIA_BASE_URL>/public_html/uploads` trên cùng tài khoản hosting.
+3. Tải qua mạng từ MEDIA_BASE_URL. Cách này không chạy với web PHP V10.14F-S, vì web cũ bắt đăng nhập
+   mới cho mở uploads/ (trả trang "Bạn cần đăng nhập"). Vậy app mới phải đọc file trực tiếp (1 hoặc 2).
 
 ## 4. Kiểm tra
 - Mở `https://<subdomain>/dang-nhap`, đăng nhập bằng SĐT + mật khẩu đang dùng trên hocnhac.net.
 - Lỗi "Hệ thống đang bận" = app không kết nối được DB: kiểm tra DB_HOST/USER/PASSWORD.
-- Trình phát mới (admin): `https://<subdomain>/bai-hoc` → chọn bài. Báo "Không tải được bản nhạc" = kiểm tra MEDIA_BASE_URL.
+- Trình phát mới (admin): `https://<subdomain>/bai-hoc` → chọn bài. Báo "Không tải được bản nhạc" kèm "không thấy thư mục uploads trên cùng hosting" = đặt MEDIA_ROOT.
 
 Giới hạn gói (Hostinger): mỗi request tối đa 120 giây; tổng 120 tiến trình/luồng cho cả gói (một app Next.js dùng khoảng 10–11).

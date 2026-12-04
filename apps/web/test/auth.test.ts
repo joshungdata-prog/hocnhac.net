@@ -41,6 +41,9 @@ describe("phiên đăng nhập", () => {
   });
   it("token bị sửa thì không hợp lệ", async () => {
     const t = await signSession({ uid: "usr_1", role: "student", name: "A" });
-    expect(await readSession(t.slice(0, -2) + "xx")).toBeNull();
+    // Đổi một ký tự giữa chữ ký (đổi 2 ký tự cuối đôi khi không đổi byte nào vì base64 có bit đệm).
+    const sig = t.lastIndexOf(".") + 5;
+    const tampered = t.slice(0, sig) + (t[sig] === "A" ? "B" : "A") + t.slice(sig + 1);
+    expect(await readSession(tampered)).toBeNull();
   });
 });

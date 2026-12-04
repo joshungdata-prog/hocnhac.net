@@ -255,7 +255,7 @@ export class Transport {
       if (n.playTick < from - 1 || !inst || this.opts.muted?.(n)) continue;
       const when = this.timeOf(n.playTick, a);
       const end = this.timeOf(n.playTick + n.durationTicks, a);
-      inst.noteAt(n.midi, when, Math.max(0.05, end - when), 0.8);
+      inst.noteAt(n.midi, when, Math.max(0.05, end - when), 0.8, n);
     }
     const beats = this.opts.beats ?? [];
     while (this.beatIndex < beats.length && beats[this.beatIndex].playTick < to) {

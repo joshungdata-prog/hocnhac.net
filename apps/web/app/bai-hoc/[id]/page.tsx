@@ -9,15 +9,17 @@ import LessonPlayer from "@/components/player/LessonPlayer";
 import Whiteboard from "@/components/lesson/Whiteboard";
 import SolfegeTrainer from "@/components/lesson/solfege/SolfegeTrainer";
 import DrumStudio from "@/components/lesson/drum/DrumStudio";
+import BrassStudio, { type BrassConfig } from "@/components/lesson/brass/BrassStudio";
 
 /** Module đã chạy trên web mới. Module lớn còn lại hiện thẻ "đang chuyển". */
-const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege", "drum"]);
+const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege", "drum", "brass"]);
 const SUB: Record<string, string> = {
   video: "Video, bản nhạc và hướng dẫn của giáo viên",
   lesson: "Bản nhạc tương tác: nghe, xem bi chạy, luyện theo tempo",
   note: "Ghi chú của bài học",
   whiteboard: "Viết, vẽ, ký hiệu ngay trên bảng (chỉ trên máy này)",
   drum: "Bộ trống tương tác: nghe mẫu theo bản trống, rồi tự đánh và được chấm điểm",
+  brass: "Chọn bè kèn của bạn, xem thế bấm theo từng nốt, nghe hòa tấu và luyện thổi đúng cao độ",
   solfege: "Hát đúng tên nốt để tiến tới: dùng micro hoặc phím ảo, chọn kiểu luyện bạn thích",
 };
 
@@ -60,6 +62,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const numbered = ready.length > 1;
   const solfegeConfig = moduleClientConfig(id, "solfege", lg.modules, objs);
   const drumConfig = moduleClientConfig(id, "drum", lg.modules, objs);
+  const brassConfig = moduleClientConfig(id, "brass", lg.modules, objs) as BrassConfig;
 
   return (
     <main className="wide lesson-page">
@@ -100,6 +103,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           {m.key === "whiteboard" && <Whiteboard />}
           {m.key === "solfege" && <SolfegeTrainer config={solfegeConfig} />}
           {m.key === "drum" && <DrumStudio config={drumConfig} lessonTempo={lesson.tempo} />}
+          {m.key === "brass" && <BrassStudio config={brassConfig} lessonTempo={lesson.tempo} />}
         </section>
       ))}
       {ready.length === 0 && <p className="muted">Bài này chưa bật phần nào chạy được trên web mới.</p>}

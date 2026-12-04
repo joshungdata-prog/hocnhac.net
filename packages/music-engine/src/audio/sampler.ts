@@ -1,3 +1,5 @@
+import type { PlayNote } from "../types";
+
 // Piano mẫu Salamander Grand (CC BY 3.0), 30 mẫu cách nhau 3 nửa cung từ A0 tới C8.
 // Cùng bộ file và cách chỉnh âm sắc với trình phát V10.14F.
 
@@ -10,8 +12,8 @@ const ANCHORS = Array.from({ length: 30 }, (_, i) => {
 });
 
 export interface Instrument {
-  /** Hẹn một nốt vang tại thời điểm `when` (giây của AudioContext). */
-  noteAt(midi: number, when: number, duration: number, velocity?: number): void;
+  /** Hẹn một nốt vang tại thời điểm `when` (giây của AudioContext). `note` cho biết nốt thuộc bè nào. */
+  noteAt(midi: number, when: number, duration: number, velocity?: number, note?: PlayNote): void;
   /** Tắt ngay mọi nốt đang vang hoặc đã hẹn. */
   stopAll(): void;
 }

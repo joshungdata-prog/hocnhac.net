@@ -20,6 +20,14 @@ const tag = (xml: string, name: string) => {
   return m ? decode(m[1]) || null : null;
 };
 
+/** "keyboard.piano.grand" → "Piano", "voice.alto" → "Alto", "brass.trumpet.bflat" → "Trumpet". */
+function soundName(sound: string | null): string | null {
+  if (!sound) return null;
+  const parts = sound.split(".");
+  const pick = parts[0] === "voice" ? parts[1] ?? "voice" : parts[1] ?? parts[0];
+  return pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : null;
+}
+
 export function scoreMetadata(xml: string): ScoreMeta {
   const creators: Record<string, string> = {};
   for (const m of xml.matchAll(/<creator(?:\s+type\s*=\s*"([^"]*)")?[^>]*>([\s\S]*?)<\/creator>/g)) {
@@ -39,9 +47,10 @@ export function scoreMetadata(xml: string): ScoreMeta {
     const partXml = xml.match(new RegExp(`<part\\b[^>]*\\bid\\s*=\\s*"${m[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>([\\s\\S]*?)</part>`))?.[1] ?? "";
     const staves = Math.max(1, ...[...partXml.matchAll(/<staves>\s*(\d+)\s*<\/staves>/g)].map((x) => Number(x[1])));
     const voices = [...new Set([...partXml.matchAll(/<voice>\s*(\d+)\s*<\/voice>/g)].map((x) => Number(x[1])))].sort((a, b) => a - b);
+    const instrument = tag(body, "instrument-name") || soundName(tag(body, "instrument-sound"));
     parts.push({
-      index: parts.length, id: m[1], name: tag(body, "part-name") || tag(body, "part-abbreviation") || `Bè ${parts.length + 1}`,
-      instrument: tag(body, "instrument-name"), staves, voices,
+      index: parts.length, id: m[1], name: tag(body, "part-name") || tag(body, "part-abbreviation") || (instrument ? `${instrument} ${parts.length + 1}` : `Bè ${parts.length + 1}`),
+      instrument, staves, voices,
     });
   }
   const firstPart = xml.match(/<part\b[^>]*>([\s\S]*?)<\/part>/)?.[1] ?? "";

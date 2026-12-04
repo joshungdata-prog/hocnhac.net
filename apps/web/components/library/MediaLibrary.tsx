@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ScorePreview from "./ScorePreview";
 import ShareDialog from "./ShareDialog";
+import WorksView from "./WorksView";
 import { api, uploadFile } from "./uploader";
 
 interface Lib { id: string; kind: string; name: string; ownerName: string | null; mine: boolean }
@@ -16,8 +17,9 @@ interface Item {
 }
 type Detail = Omit<Item, "lessons"> & {
   originalName: string | null; sha256: string | null; folders: { id: string; name: string }[]; lessons: { id: string; title: string; roles: string[] }[];
-  favorite: boolean; canShare: boolean; parts: { name: string | null; instrument: string | null; staves: number }[];
+  favorite: boolean; canShare: boolean; workInfo: WorkInfo | null; parts: { name: string | null; instrument: string | null; staves: number }[];
 };
+interface WorkInfo { work: { id: string; title: string; composer: string | null } | null; arrangement: { id: string; name: string } | null; suggestions: { id: string; title: string; composer: string | null }[] }
 interface Upload { key: string; name: string; size: number; sent: number; state: "wait" | "up" | "done" | "error"; msg?: string; assetId?: string }
 type ShareTarget = { type: "asset" | "folder" | "library"; id: string; name: string };
 
@@ -234,6 +236,7 @@ export default function MediaLibrary({ role }: { role: string }) {
         <NavItem depth={0} active={scope === "all"} icon="🗂" label={role === "admin" ? "Toàn bộ tài nguyên" : "Tất cả tôi được dùng"} onClick={() => go("all")} />
         <NavItem depth={0} active={scope === "mine"} icon="🟢" label="Của tôi" onClick={() => go("mine")} />
         <NavItem depth={0} active={scope === "shared"} icon="🟣" label="Được chia sẻ" onClick={() => go("shared")} />
+        <NavItem depth={0} active={scope === "works"} icon="🎼" label="Tác phẩm" onClick={() => go("works")} />
         <NavItem depth={0} active={scope === "favorites"} icon="★" label="Yêu thích" onClick={() => go("favorites")} />
         <NavItem depth={0} active={scope === "recent"} icon="🕘" label="Gần đây" onClick={() => go("recent")} />
         <NavItem depth={0} active={scope === "review"} icon="⚪" label={`Chờ phân loại${tree?.counts.review ? ` (${tree.counts.review})` : ""}`} onClick={() => go("review")} />
@@ -277,6 +280,7 @@ export default function MediaLibrary({ role }: { role: string }) {
             )}
           </div>
         )}
+        {scope === "works" ? <WorksView q={qDebounced} bump={bump} onOpenAsset={(id) => setSel(id)} /> : (<>
         <div className="mlib-head">
           <h1>{scopeTitle}</h1>
           <span className="muted small">{loading ? "Đang tải…" : data ? `${data.total} tài nguyên` : ""}</span>
@@ -364,6 +368,7 @@ export default function MediaLibrary({ role }: { role: string }) {
             <button type="button" className="ghost" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Sau →</button>
           </div>
         )}
+        </>)}
       </section>
 
       {sel && (
@@ -503,6 +508,7 @@ function DetailPane({ d, myFolders, onChanged, onClosed, onShare }: { d: Detail;
         {d.sha256 && (<><dt>Mã kiểm tra</dt><dd className="mono">{d.sha256.slice(0, 16)}…</dd></>)}
         {d.createdAt && (<><dt>Ngày tải lên</dt><dd>{d.createdAt.slice(0, 10)}</dd></>)}
       </dl>
+      {d.workInfo && <WorkSection d={d} onChanged={onChanged} />}
       <h3>Bài học đang dùng ({d.lessons.length})</h3>
       {d.lessons.length ? (
         <ul className="small">
@@ -531,5 +537,77 @@ function DetailPane({ d, myFolders, onChanged, onClosed, onShare }: { d: Detail;
         )}
       </div>
     </div>
+  );
+}
+
+/** Gắn tài nguyên vào tác phẩm/phiên bản (đặc tả mục V). */
+function WorkSection({ d, onChanged }: { d: Detail; onChanged: () => void }) {
+  const info = d.workInfo!;
+  const base = `/api/thu-vien/assets/${encodeURIComponent(d.id)}`;
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<{ id: string; title: string; composer: string | null }[]>([]);
+  const [pick, setPick] = useState<{ id: string; title: string; arrangements: { id: string; name: string }[] } | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (q.trim().length < 2) return setFound([]);
+    const t = setTimeout(() => {
+      api<{ items: { id: string; title: string; composer: string | null }[] }>(`/api/thu-vien/works?q=${encodeURIComponent(q)}`, "GET").then((r) => setFound(r.items.slice(0, 8))).catch(() => setFound([]));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const run = async (fn: () => Promise<unknown>) => {
+    setErr("");
+    try {
+      await fn();
+      setPick(null);
+      onChanged();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  const choose = async (id: string) => {
+    setErr("");
+    try {
+      const w = await api<{ id: string; title: string; arrangements: { id: string; name: string }[] }>(`/api/thu-vien/works/${id}`, "GET");
+      if (!w.arrangements.length) {
+        const a = await api<{ id: string }>(`/api/thu-vien/works/${id}/arrangements`, "POST", { name: "Bản gốc", kind: "Bản gốc" });
+        await run(() => api(`${base}/work`, "PUT", { arrangementId: a.id }));
+      } else setPick(w);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  return (
+    <>
+      <h3>Tác phẩm</h3>
+      {info.work ? (
+        <p className="small">
+          🎼 <strong>{info.work.title}</strong>{info.work.composer ? ` (${info.work.composer})` : ""} › {info.arrangement?.name}{" "}
+          {d.can.edit && <button type="button" className="ghost small" onClick={() => run(() => api(`${base}/work`, "PUT", { arrangementId: null }))}>Bỏ gắn</button>}
+        </p>
+      ) : !d.can.edit ? (
+        <p className="muted small">Chưa gắn vào tác phẩm nào.</p>
+      ) : pick ? (
+        <div className="small">
+          <p>Gắn vào phiên bản nào của “{pick.title}”?</p>
+          <div className="tool-actions">
+            {pick.arrangements.map((a) => <button type="button" key={a.id} className="ghost small" onClick={() => run(() => api(`${base}/work`, "PUT", { arrangementId: a.id }))}>{a.name}</button>)}
+            <button type="button" className="ghost small" onClick={() => setPick(null)}>Hủy</button>
+          </div>
+        </div>
+      ) : (
+        <div className="small">
+          {info.suggestions.length > 0 && (
+            <p>Có thể là: {info.suggestions.map((s) => <button type="button" key={s.id} className="ghost small" onClick={() => choose(s.id)}>{s.title}</button>)}</p>
+          )}
+          <input className="mini-input" placeholder="Tìm tác phẩm để gắn…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm tác phẩm" />
+          {found.length > 0 && <ul className="pick-list">{found.map((w) => <li key={w.id}><button type="button" className="linkish" onClick={() => choose(w.id)}>{w.title}{w.composer ? ` · ${w.composer}` : ""}</button></li>)}</ul>}
+          <div className="tool-actions">
+            <button type="button" className="ghost small" onClick={() => run(() => api("/api/thu-vien/works", "POST", { fromAssetId: d.id }))}>＋ Tạo tác phẩm từ file này</button>
+          </div>
+        </div>
+      )}
+      {err && <p className="err small">{err}</p>}
+    </>
   );
 }

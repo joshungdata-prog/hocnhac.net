@@ -31,3 +31,26 @@ describe("module bài học", () => {
     expect(defaultModules().filter((m) => m.enabled).map((m) => m.key)).toEqual(["video", "lesson", "refine", "review"]);
   });
 });
+
+import { drivePreview, htmlToText, lessonModuleOrder, videoSource } from "@/lib/lesson-modules";
+
+describe("trang bài học", () => {
+  it("thứ tự module như front.js: chỉ module bật, bỏ refine; bài chưa có danh sách dùng mặc định", () => {
+    expect(lessonModuleOrder([{ key: "lesson", enabled: true }, { key: "refine", enabled: true }, { key: "video", enabled: false }, { key: "note", enabled: true }]).map((m) => m.key)).toEqual(["lesson", "note"]);
+    expect(lessonModuleOrder(undefined).map((m) => m.key)).toEqual(["video", "lesson", "review"]);
+  });
+  it("video: YouTube nhúng qua nocookie, file trực tiếp, còn lại là liên kết; chặn javascript:", () => {
+    expect(videoSource("https://www.youtube.com/watch?v=ScsJ8GOlM7Y")).toEqual({ kind: "youtube", src: "https://www.youtube-nocookie.com/embed/ScsJ8GOlM7Y" });
+    expect(videoSource("https://youtu.be/r_5bYNqpEFU?t=3")?.src).toBe("https://www.youtube-nocookie.com/embed/r_5bYNqpEFU");
+    expect(videoSource("https://youtube.com/shorts/abcDEF12345")?.kind).toBe("youtube");
+    expect(videoSource("https://cdn.example.com/a.mp4")?.kind).toBe("file");
+    expect(videoSource("https://example.com/page")?.kind).toBe("link");
+    expect(videoSource("javascript:alert(1)")).toBeNull();
+    expect(videoSource("")).toBeNull();
+  });
+  it("Google Drive → /preview; HTML → chữ, bỏ script", () => {
+    expect(drivePreview("https://drive.google.com/file/d/1AbC_d-9/view?usp=sharing")).toBe("https://drive.google.com/file/d/1AbC_d-9/preview");
+    expect(drivePreview("https://example.com/x.pdf")).toBeNull();
+    expect(htmlToText("<p>Dòng 1</p><script>alert(1)</script><ul><li>A &amp; B</li></ul>")).toBe("Dòng 1\n• A & B");
+  });
+});

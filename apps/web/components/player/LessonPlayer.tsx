@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   beatTicks, buildScoreLayout, buildTimeline, extractMxl, hitTest, isZip, parseMusicXml, PianoSampler, playheadAt,
-  PPQ, Transport, type PlayheadState, type Score, type ScoreLayout, type Timeline,
+  Transport, type PlayheadState, type Score, type ScoreLayout, type Timeline,
 } from "@hocnhac/music-engine";
 import type { LessonForPlayer } from "@/lib/lesson";
 import { readOsmdLayout, type OsmdLike } from "./osmd-layout";
@@ -343,7 +343,6 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
       {lesson.hasBeat && <audio ref={beatRef} src={mediaUrl(lesson.id, "beat")} preload="auto" />}
       {lesson.hasVocal && <audio ref={vocalRef} src={mediaUrl(lesson.id, "vocal")} preload="auto" />}
       <p className="muted small">Bấm vào bản nhạc để tua tới nốt đó. Phím cách: phát/dừng. Tempo gốc của bài: {lesson.tempo}. Âm piano: Salamander Grand Piano, CC BY 3.0.</p>
-      <span hidden>{PPQ}</span>
     </div>
   );
 }

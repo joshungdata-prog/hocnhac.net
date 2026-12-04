@@ -1,4 +1,4 @@
-import { PPQ, type Ending, type Measure, type Note, type Part, type Score, type TempoMark, type TimeSignature } from "./types";
+import { PPQ, type Ending, type Measure, type Clef, type Note, type Part, type Score, type TempoMark, type TimeSignature } from "./types";
 import { child, children, descendants, num, path, text, type El } from "./xml";
 
 const STEP_PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -95,6 +95,10 @@ export function parseMusicXmlDocument(doc: Document): Score {
   const measureCount = Math.max(...measuresByPart.map((m) => m.length));
 
   const divisions = parts.map(() => 1);
+  // Khóa nhạc và hóa biểu đang dùng của từng khuông, đổi theo <attributes>.
+  const clefs: Clef[][] = parts.map(() => []);
+  const keys = parts.map(() => 0);
+  const clefOf = (pi: number, staff: number): Clef => clefs[pi][staff] ?? (staff === 1 ? { sign: "F", line: 4, octaveChange: 0 } : { sign: "G", line: 2, octaveChange: 0 });
   let timeSig: TimeSignature = { beats: 4, beatType: 4 };
   const measures: Measure[] = [];
   const notes: Note[] = [];
@@ -131,6 +135,14 @@ export function parseMusicXmlDocument(doc: Document): Score {
             if (d > 0) divisions[pi] = d;
             const st = num(child(el, "staves"), 0);
             if (st > parts[pi].staves) parts[pi].staves = st;
+            const key = child(el, "key");
+            if (key && child(key, "fifths")) keys[pi] = Math.max(-7, Math.min(7, num(child(key, "fifths"))));
+            for (const c of children(el, "clef")) {
+              const n = Math.max(0, (Number(c.getAttribute("number")) || 1) - 1);
+              const sign = text(child(c, "sign")) || "G";
+              const line = num(child(c, "line"), sign === "F" ? 4 : sign === "C" ? 3 : 2);
+              clefs[pi][n] = { sign, line: line >= 1 && line <= 5 ? line : 2, octaveChange: num(child(c, "clef-octave-change")) };
+            }
             const time = child(el, "time");
             if (time && pi === 0) {
               const beats = num(child(time, "beats"), NaN);
@@ -193,13 +205,28 @@ export function parseMusicXmlDocument(doc: Document): Score {
             const staff = Math.max(0, num(child(el, "staff"), 1) - 1);
             const pitch = child(el, "pitch");
             let midi: number | null = null;
+            let step: string | null = null;
+            let octave: number | null = null;
             if (pitch) {
-              const step = text(child(pitch, "step"));
-              const octave = num(child(pitch, "octave"), NaN);
-              if (step in STEP_PC && Number.isFinite(octave)) {
-                midi = STEP_PC[step] + num(child(pitch, "alter")) + 12 * (octave + 1);
+              const s = text(child(pitch, "step"));
+              const o = num(child(pitch, "octave"), NaN);
+              if (s in STEP_PC && Number.isFinite(o)) {
+                midi = STEP_PC[s] + num(child(pitch, "alter")) + 12 * (o + 1);
+                step = s;
+                octave = o;
+              }
+            } else {
+              // Dấu lặng / nốt không cao độ: vị trí in trên khuông.
+              const holder = child(el, "rest") ?? child(el, "unpitched");
+              const s = text(child(holder, "display-step"));
+              const o = num(child(holder, "display-octave"), NaN);
+              if (s in STEP_PC && Number.isFinite(o)) {
+                step = s;
+                octave = o;
               }
             }
+            const stemDir = text(child(el, "stem"));
+            const beam1 = children(el, "beam").find((b) => (b.getAttribute("number") ?? "1") === "1");
             const ties = [...children(el, "tie"), ...children(child(el, "notations"), "tied")];
             const fingering = text(path(el, "notations", "technical", "fingering")) || null;
             if (!isCue) {
@@ -218,6 +245,15 @@ export function parseMusicXmlDocument(doc: Document): Score {
                 tieStart: ties.some((t) => t.getAttribute("type") === "start"),
                 tieStop: ties.some((t) => t.getAttribute("type") === "stop"),
                 fingering,
+                step,
+                octave,
+                noteType: text(child(el, "type")) || null,
+                dots: children(el, "dot").length,
+                accidental: text(child(el, "accidental")) || null,
+                stem: stemDir === "up" || stemDir === "down" ? stemDir : null,
+                beam: beam1 ? text(beam1) || null : null,
+                clef: { ...clefOf(pi, staff) },
+                keyFifths: keys[pi],
               });
             }
             if (!isGrace) lastStart = start;

@@ -6,7 +6,7 @@ import {
   PianoSampler, playheadAt, PPQ, Transport, transposeXml, LYRIC_COLOR, NOTE_NAME_COLOR, type HandMode, type PlayheadState, type Score, type ScoreLayout, type Timeline,
 } from "@hocnhac/music-engine";
 import type { LessonForPlayer } from "@/lib/lesson";
-import TimelineView, { type TimelineSource } from "./TimelineView";
+import TimelineView, { type TimelineKind, type TimelineSource } from "./TimelineView";
 import { inkNoteNameLyrics, readOsmdLayout, setLyricColor, type OsmdLike } from "./osmd-layout";
 
 type Status = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
@@ -46,6 +46,8 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
   /** Chế độ xem: bản nhạc (Sheet) hoặc thanh nốt chạy ngang (Timeline kiểu ASA). */
   const [mode, setMode] = useState<"sheet" | "timeline">("sheet");
   const [pxPerSecond, setPxPerSecond] = useState(140);
+  /** Timeline: khuông nhạc (mặc định) hoặc thanh nốt kiểu piano roll. */
+  const [tlKind, setTlKind] = useState<TimelineKind>("staff");
   const viewRef = useRef(view);
   viewRef.current = view;
   const playerRef = useRef<HTMLDivElement>(null);
@@ -554,6 +556,12 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         <button type="button" role="tab" aria-selected={mode === "sheet"} className={mode === "sheet" ? "on" : ""} onClick={() => setMode("sheet")}>Bản nhạc</button>
         <button type="button" role="tab" aria-selected={mode === "timeline"} className={mode === "timeline" ? "on" : ""} onClick={() => setMode("timeline")}>Timeline</button>
         {mode === "timeline" && (
+          <div className="seg" role="group" aria-label="Kiểu Timeline">
+            <button type="button" aria-pressed={tlKind === "staff"} className={tlKind === "staff" ? "on" : ""} onClick={() => setTlKind("staff")}>Khuông nhạc</button>
+            <button type="button" aria-pressed={tlKind === "roll"} className={tlKind === "roll" ? "on" : ""} onClick={() => setTlKind("roll")}>Thanh nốt</button>
+          </div>
+        )}
+        {mode === "timeline" && (
           <label className="tempo">
             <span>Thu/phóng</span>
             <input type="range" min={60} max={320} value={pxPerSecond} onChange={(ev) => setPxPerSecond(Number(ev.target.value))} aria-label="Độ rộng thời gian" />
@@ -561,7 +569,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         )}
       </div>
       {mode === "timeline" && status.kind === "ready" && (
-        <TimelineView source={timelineSource} pxPerSecond={pxPerSecond} calm={opt.calm} onSeek={onTimelineSeek} />
+        <TimelineView source={timelineSource} pxPerSecond={pxPerSecond} calm={opt.calm} onSeek={onTimelineSeek} kind={tlKind} />
       )}
 
       <div className="score-wrap" ref={wrapRef} hidden={mode === "timeline"}>

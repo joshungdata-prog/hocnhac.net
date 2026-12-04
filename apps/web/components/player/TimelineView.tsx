@@ -2,6 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { secondsToTick, tickToSeconds, type Score, type Timeline } from "@hocnhac/music-engine";
+import { paintStaffTimeline, staffBand, staffGutter, staffTrackCount } from "./staffTimeline";
+
+export type TimelineKind = "staff" | "roll";
 
 /** Màu từng làn (bè trên khuông): làn đầu cam như viên bi, sau đó xanh dương, xanh lá, tím… */
 export const LANE_COLORS = ["#ff8c1a", "#3b9cff", "#22c55e", "#c084fc", "#f43f5e", "#eab308"];
@@ -17,20 +20,23 @@ export interface TimelineSource {
 }
 
 /**
- * Chế độ Timeline kiểu piano roll: mỗi nốt là một thanh chạy ngang về phía vạch phát cố định,
- * cao độ theo trục dọc, bàn phím bên trái sáng phím đang vang. Chỉ đọc đồng hồ phát, không điều khiển thời gian.
+ * Chế độ Timeline: nốt chạy ngang về phía vạch phát cố định. Hai kiểu xem:
+ * - "staff": mỗi khuông một dải, nốt nhạc thật trên khuông nhạc, nốt đang vang sáng lên;
+ * - "roll": piano roll, cao độ theo trục dọc, bàn phím bên trái sáng phím đang vang.
+ * Chỉ đọc đồng hồ phát, không điều khiển thời gian.
  */
 export default function TimelineView({
-  source, pxPerSecond, calm, onSeek,
+  source, pxPerSecond, calm, onSeek, kind = "staff",
 }: {
   source: () => TimelineSource | null;
   pxPerSecond: number;
   calm: boolean;
   onSeek: (tick: number) => void;
+  kind?: TimelineKind;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const opts = useRef({ pxPerSecond, calm });
-  opts.current = { pxPerSecond, calm };
+  const opts = useRef({ pxPerSecond, calm, kind });
+  opts.current = { pxPerSecond, calm, kind };
 
   useEffect(() => {
     let raf = 0;
@@ -39,6 +45,9 @@ export default function TimelineView({
       const cv = canvasRef.current;
       const src = source();
       if (!cv || !src) return;
+      // Khuông nhạc: cao theo số khuông (mỗi dải một chiều cao cố định), nhiều khuông thì trang cuộn dọc.
+      const want = opts.current.kind === "staff" ? `${staffTrackCount(src.score, src.tl) * staffBand(cv.clientWidth)}px` : "";
+      if (cv.style.height !== want) cv.style.height = want;
       const dpr = window.devicePixelRatio || 1;
       const w = cv.clientWidth;
       const h = cv.clientHeight;
@@ -50,7 +59,8 @@ export default function TimelineView({
       const g = cv.getContext("2d");
       if (!g) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintTimeline(g, w, h, src, opts.current.pxPerSecond, opts.current.calm);
+      if (opts.current.kind === "staff") paintStaffTimeline(g, w, h, src, opts.current.pxPerSecond, opts.current.calm, geometry(w, "staff").x0);
+      else paintTimeline(g, w, h, src, opts.current.pxPerSecond, opts.current.calm);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
@@ -62,18 +72,19 @@ export default function TimelineView({
     if (!src || !cv) return;
     const r = cv.getBoundingClientRect();
     const x = ev.clientX - r.left;
-    if (x < KEYBOARD_W) return;
-    const { x0 } = geometry(r.width);
+    const { x0, left } = geometry(r.width, opts.current.kind);
+    if (x < left) return;
     const now = tickToSeconds(src.tl, src.tick(), 1);
     const sec = now + (x - x0) / opts.current.pxPerSecond;
     onSeek(Math.max(0, Math.min(src.tl.durationTicks, secondsToTick(src.tl, sec, 1))));
   };
 
-  return <canvas className="timeline" ref={canvasRef} onClick={onClick} aria-label="Timeline: các nốt chạy về vạch phát" />;
+  return <canvas className="timeline" ref={canvasRef} onClick={onClick} aria-label={kind === "staff" ? "Timeline khuông nhạc: các nốt chạy về vạch phát và sáng lên khi vang" : "Timeline: các nốt chạy về vạch phát"} />;
 }
 
-function geometry(w: number) {
-  return { x0: KEYBOARD_W + Math.round((w - KEYBOARD_W) * 0.22) };
+function geometry(w: number, kind: TimelineKind = "roll") {
+  const left = kind === "staff" ? staffGutter(w) : KEYBOARD_W;
+  return { left, x0: left + Math.round((w - left) * 0.22) };
 }
 
 function laneIndex(tl: Timeline) {
@@ -106,7 +117,7 @@ function paintTimeline(g: CanvasRenderingContext2D, w: number, h: number, src: T
   const { tl, score } = src;
   const tick = src.tick();
   const now = tickToSeconds(tl, tick, 1);
-  const { x0 } = geometry(w);
+  const { x0 } = geometry(w, "roll");
   const { lo, hi } = pitchRange(tl);
   const rows = hi - lo + 1;
   const rowH = h / rows;

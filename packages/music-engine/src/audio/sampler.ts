@@ -71,7 +71,8 @@ export class PianoSampler implements Instrument {
     await Promise.all(anchors.map((a) => this.load(a)));
   }
 
-  noteAt(midi: number, when: number, duration: number, velocity = 0.8): void {
+  /** Hẹn một nốt; trả về tay cầm để nhả sớm (piano ảo: nhả phím thì tắt tiếng). */
+  noteAt(midi: number, when: number, duration: number, velocity = 0.8): { release(at?: number): void } {
     const ctx = this.ctx;
     const t = Math.max(ctx.currentTime + 0.001, when);
     const anchor = this.nearest(midi);
@@ -123,6 +124,19 @@ export class PianoSampler implements Instrument {
     };
     src.start(t);
     src.stop(end);
+    return {
+      release: (at?: number) => {
+        const r = Math.max(t + 0.01, at ?? ctx.currentTime);
+        if (r >= end - 0.05) return;
+        try {
+          gain.gain.cancelScheduledValues(r);
+          gain.gain.setTargetAtTime(0.0001, r, 0.07);
+          src.stop(r + 0.45);
+        } catch {
+          /* nốt đã dừng */
+        }
+      },
+    };
   }
 
   stopAll(): void {

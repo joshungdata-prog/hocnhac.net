@@ -57,3 +57,53 @@ main.wide { max-width: 1200px; }
 @keyframes hn-hit { from { box-shadow: 0 0 12px 6px rgba(255,140,26,.8), 0 0 26px 10px rgba(255,140,26,.38); } }
 @media (prefers-reduced-motion: reduce) { .glow-ball.hit { animation: none; } }
 .error { color: var(--err); }
+
+/* Công cụ miễn phí */
+.tool-nav { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin-bottom: 12px; }
+.tool-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.tool-card { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--fg); padding: 18px; }
+.tool-card:hover { border-color: var(--accent); }
+.tool { max-width: 640px; }
+.tool.vpiano { max-width: none; }
+.tool button { width: auto; margin: 0; }
+.tool button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.tool button.ghost.on { border-color: var(--accent); color: var(--accent); }
+.tool button.big { padding: 12px 22px; font-size: 18px; }
+.tool button.stop { background: #c2410c; }
+.tool select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font-size: 15px; }
+.tool input[type=range] { padding: 0; }
+.tool-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 16px; }
+.metronome .beats { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.metronome .beat { width: 44px; height: 44px; border-radius: 50%; padding: 0; font-size: 15px; background: var(--card); color: var(--muted); border: 2px solid var(--line); transition: transform .06s; }
+.metronome .beat.accent { border-color: #ff8c1a; color: #ff8c1a; font-weight: 700; }
+.metronome .beat.on { background: var(--accent); border-color: var(--accent); color: #fff; transform: scale(1.12); }
+.metronome .beat.accent.on { background: #ff8c1a; border-color: #ff8c1a; }
+.metronome .beat.sub-on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.bpm-row { display: flex; align-items: center; gap: 14px; }
+.bpm-row .round { width: 48px; height: 48px; border-radius: 50%; padding: 0; font-size: 24px; }
+.bpm-big { display: flex; flex-direction: column; align-items: center; }
+.bpm-big input { width: 140px; text-align: center; font-size: 44px; font-weight: 700; padding: 2px; border: 0; background: transparent; }
+.bpm-slider { width: 100%; margin-top: 8px; }
+.tap-pad { width: 100% !important; height: 240px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; user-select: none; touch-action: manipulation; transition: transform .06s, filter .06s; }
+.tap-pad.flash { transform: scale(.98); filter: brightness(1.2); }
+.tap-bpm { font-size: 72px; font-weight: 800; line-height: 1; }
+.tuner-face { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; text-align: center; }
+.tuner-face.good { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,.2); }
+.tuner-face.idle .tuner-note { color: var(--muted); }
+.tuner-note { font-size: 64px; font-weight: 800; line-height: 1.1; }
+.tuner-face.good .tuner-note { color: #16a34a; }
+.tuner-letter { font-size: 22px; font-weight: 500; color: var(--muted); margin-left: 10px; }
+.tuner-meter { position: relative; height: 54px; margin: 14px 4px 28px; border-bottom: 2px solid var(--line); background: linear-gradient(90deg, transparent 45%, rgba(22,163,74,.18) 45%, rgba(22,163,74,.18) 55%, transparent 55%); }
+.tuner-meter .tick { position: absolute; pointer-events: none; bottom: -20px; transform: translateX(-50%); font-size: 11px; color: var(--muted); }
+.tuner-meter .needle { position: absolute; bottom: 0; width: 4px; height: 50px; margin-left: -2px; background: #ff8c1a; border-radius: 2px; transition: left .08s linear; }
+.tuner-face.good .needle { background: #16a34a; }
+.strings { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.strings button.ref { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.vpiano .keys { position: relative; height: 230px; margin: 8px 0; user-select: none; touch-action: none; -webkit-user-select: none; }
+.vpiano .key { position: absolute; top: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 12px; border-radius: 0 0 6px 6px; cursor: pointer; }
+.vpiano .key.white { height: 100%; background: #fff; border: 1px solid #c8c6bf; color: #6b6b66; z-index: 1; }
+.vpiano .key.black { height: 62%; background: #1d1d1b; color: #ddd; z-index: 2; box-shadow: 0 2px 3px rgba(0,0,0,.35); }
+.vpiano .key.white.down { background: #ffd7ad; }
+.vpiano .key.black.down { background: #ff8c1a; }
+@media (max-width: 560px) { .vpiano .keys { height: 180px; } .tuner-note { font-size: 52px; } }

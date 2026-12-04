@@ -87,6 +87,7 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
   // 2. Bước con trỏ + nốt giai điệu đang vang tại mỗi bước.
   const steps = [...stepMap.values()].sort((a, b) => a.playTick - b.playTick);
   const mel = opts.melody ?? { part: 0, staff: 0 };
+  const byId = new Map(score.notes.map((n) => [n.id, n]));
   const melodyNotes = notes.filter((n) => n.part === mel.part && n.staff === mel.staff && !n.grace);
   let k = 0;
   for (const step of steps) {
@@ -96,7 +97,13 @@ export function buildTimeline(score: Score, opts: TimelineOptions = {}): Timelin
       const n = melodyNotes[j];
       if (n.playTick + n.durationTicks > step.playTick && (!best || n.midi > best.midi)) best = n;
     }
-    step.melodyNoteId = best?.noteId ?? null;
+    // Nốt nối: viên bi chuyển sang đầu nốt được nối (vị trí đang thấy trên bản nhạc).
+    if (best) {
+      const cont = step.noteIds.map((id) => byId.get(id)).find(
+        (w) => w && w.tieStop && w.part === best!.part && w.staff === best!.staff && w.midi === best!.midi,
+      );
+      step.melodyNoteId = cont ? cont.id : best.noteId;
+    } else step.melodyNoteId = null;
   }
 
   // 3. Bản đồ tempo trên trục phát.

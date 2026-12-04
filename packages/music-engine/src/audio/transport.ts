@@ -33,6 +33,11 @@ export interface TransportOptions {
   /** Bè/nốt bị tắt tiếng (theo PlayNote). */
   muted?: (note: Timeline["notes"][number]) => boolean;
   onEnded?: () => void;
+  /**
+   * Đếm vào trước khi phát (bản cũ: 2 ô nhịp). `beats` = số phách, `unitTicks` = độ dài một phách,
+   * `perBar` = số phách mỗi ô (để nhấn phách đầu).
+   */
+  countIn?: { beats: number; unitTicks: number; perBar: number } | null;
 }
 
 export type TransportState = "stopped" | "playing" | "paused";
@@ -95,7 +100,14 @@ export class Transport {
     const startTick = start >= this.tl.durationTicks ? 0 : start;
     const resume = (this.ctx as AudioContext).resume?.();
     void resume;
-    const time = this.ctx.currentTime + 0.06;
+    let time = this.ctx.currentTime + 0.06;
+    const ci = this.opts.countIn;
+    if (ci && ci.beats > 0) {
+      // Đếm vào theo tempo tại điểm bắt đầu; nhạc bắt đầu ngay sau phách đếm cuối.
+      const unitSec = tickToSeconds(this.tl, startTick + ci.unitTicks, this.rate) - tickToSeconds(this.tl, startTick, this.rate);
+      for (let i = 0; i < ci.beats; i++) click(this.ctx, time + i * unitSec, i % Math.max(1, ci.perBar) === 0);
+      time += ci.beats * unitSec;
+    }
     this.anchors = [{ time, tick: startTick }];
     this.scheduledTick = startTick;
     this.noteIndex = lowerBound(this.tl.notes, startTick, (n) => n.playTick);
@@ -140,6 +152,10 @@ export class Transport {
   setLoop(loop: { start: number; end: number } | null) {
     this.loop = loop && loop.end > loop.start ? loop : null;
     if (this.state === "playing") this.play(this.currentTick());
+  }
+
+  setCountIn(countIn: TransportOptions["countIn"]) {
+    this.opts.countIn = countIn;
   }
 
   setMetronome(on: boolean) {

@@ -108,6 +108,18 @@ describe("transport", () => {
     expect(media.play).toHaveBeenCalled();
   });
 
+  it("đếm vào 2 ô trước khi phát, con trỏ đứng yên trong lúc đếm", () => {
+    const { t, played, advance } = setup(scale);
+    t.setCountIn({ beats: 8, unitTicks: PPQ, perBar: 4 });
+    t.play();
+    advance(4);
+    expect(t.currentTick()).toBe(0);
+    expect(played.length).toBe(0);
+    advance(4.2);
+    expect(played.length).toBeGreaterThan(0);
+    expect(t.currentTick()).toBeGreaterThan(0);
+  });
+
   it("phát hết bài thì dừng và báo kết thúc", () => {
     const score = parse(simple([(a) => bar(fourQuarters(), { attrs: a, right: repeatBack() })]));
     const tl = buildTimeline(score, { fixedBpm: 120 });

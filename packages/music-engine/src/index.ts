@@ -11,3 +11,4 @@ export { CountVoice, countInPlan, woodClick, COUNT_WORDS, type CountHit, type So
 export { Transport, type CountInOptions, type TransportOptions, type MediaTrack, type TransportState } from "./audio/transport";
 export { buildScoreLayout, playheadAt, hitTest, type ScoreLayout, type DrawnNote, type DrawnMeasure, type PlayheadState, type PlayheadOptions, type Ball } from "./render/score-map";
 export { filterHandXml, transposeXml, displayXml, LYRIC_COLOR, NOTE_NAME_COLOR, type HandMode } from "./xml-transform";
+export { detectPitch, freqToNote, midiToFreq, midiName, tapTempo, metronomeTick, tempoMarking, type NoteInfo, type MetronomeConfig, type MetronomeTick } from "./tools/tools";

@@ -12,3 +12,4 @@ references/
 next-env.d.ts
 migration-reports/
 !.env.example
+hostinger-app/

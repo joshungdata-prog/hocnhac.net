@@ -369,6 +369,9 @@ a.ed-ghost { display: inline-block; text-decoration: none; font-size: 14px; }
 .sf-checks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .sf-checks label { display: flex; align-items: center; gap: 6px; color: var(--fg); font-size: 14px; }
 .sf-checks input { width: 18px; height: 18px; accent-color: var(--accent); }
+.sf-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sf-styles button { flex: 1 1 calc(25% - 6px); width: auto; margin: 0; padding: 7px 12px; min-height: 38px; font-size: 14px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; }
+.sf-styles button.on { background: color-mix(in srgb, var(--accent) 16%, var(--card)); border-color: var(--accent); color: var(--accent); font-weight: 650; }
 .sf-stage { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
 .sf-stage canvas { display: block; touch-action: manipulation; }
 .sf-done { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center; background: rgba(255,255,255,.82); backdrop-filter: blur(3px); color: #1d2f36; padding: 16px; }
@@ -404,6 +407,7 @@ a.ed-ghost { display: inline-block; text-decoration: none; font-size: 14px; }
   .sf-score { grid-column: 1 / -1; }
   .sf-toolbar button { flex: 1 1 auto; padding: 8px; }
   .sf-head h3 { font-size: 16px; }
+  .sf-styles button { flex-basis: calc(50% - 6px); }
 }
 @media (prefers-color-scheme: dark) {
   .sf-need b { color: #ffc35a; }

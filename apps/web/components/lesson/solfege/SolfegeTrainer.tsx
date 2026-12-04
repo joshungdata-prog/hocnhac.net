@@ -9,7 +9,7 @@ import {
   type Clef, type Note, type ReadingMode, type Score, type SolfegeLane, type WrongPolicy,
 } from "@hocnhac/music-engine";
 import { BeatScheduler, SolfegeAudio, type ToneType } from "./audio";
-import { geometry, paintScene, SceneState, type Level } from "./scene";
+import { geometry, paintScene, SCENE_STYLES, SceneState, type Level, type SceneStyle, type Voice } from "./scene";
 import { paintStrip, STRIP_HEIGHT, stripHit, stripXs, type StripLayout } from "./staffStrip";
 
 export interface SolfegeConfig {
@@ -48,13 +48,32 @@ export default function SolfegeTrainer({ config }: { config: SolfegeConfig }) {
   const beats = useRef(new BeatScheduler()).current;
   const strip = useRef<StripLayout>({ xs: [], scroll: 0 }).current;
   const mic = useRef<{ stream: MediaStream; analyser: AnalyserNode; timer: number; stab: MicStabilizer; buf: Float32Array<ArrayBuffer> } | null>(null);
-  const hearRef = useRef<{ heard: number | null; cents: number | null }>({ heard: null, cents: null });
+  const hearRef = useRef<{ heard: number | null; cents: number | null; matched: number | null }>({ heard: null, cents: null, matched: null });
 
   const [score, setScore] = useState<Score | null>(null);
   const [lanes, setLanes] = useState<SolfegeLane[]>([]);
   const [laneId, setLaneId] = useState("");
   const [loadNote, setLoadNote] = useState<string>("Đang tải bản nhạc…");
   const [level, setLevel] = useState<Level>(1);
+  // Kiểu hiển thị người học tự chọn, nhớ trên máy này.
+  const [style, setStyle] = useState<SceneStyle>("karaoke");
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("hn-solfege-style");
+      if (v && SCENE_STYLES.some((s) => s.key === v)) setStyle(v as SceneStyle);
+    } catch {
+      /* không có bộ nhớ trình duyệt: dùng mặc định */
+    }
+  }, []);
+  const chooseStyle = (s: SceneStyle) => {
+    setStyle(s);
+    scene.reset();
+    try {
+      localStorage.setItem("hn-solfege-style", s);
+    } catch {
+      /* bỏ qua */
+    }
+  };
   const [mode, setMode] = useState<ReadingMode>("free");
   const [wrong, setWrong] = useState<WrongPolicy>("retry");
   const [bpm, setBpm] = useState(60);
@@ -72,8 +91,8 @@ export default function SolfegeTrainer({ config }: { config: SolfegeConfig }) {
   const [width, setWidth] = useState(0);
   const [info, setInfo] = useState<Info>({ message: "Sẵn sàng", heard: null, cents: null, expected: null, next: null, hits: 0, bad: 0, total: 0, playing: false, phase: "idle", finished: false, grade: { pitch: 0, timing: 0 } });
 
-  const opts = useRef({ metro, drum, harmony, level, toneType });
-  opts.current = { metro, drum, harmony, level, toneType };
+  const opts = useRef({ metro, drum, harmony, level, toneType, style });
+  opts.current = { metro, drum, harmony, level, toneType, style };
 
   const lane = useMemo(() => lanes.find((l) => l.id === laneId) ?? lanes[0] ?? null, [lanes, laneId]);
   const byId = useMemo(() => new Map<number, Note>((score?.notes ?? []).map((n) => [n.id, n])), [score]);
@@ -211,9 +230,12 @@ export default function SolfegeTrainer({ config }: { config: SolfegeConfig }) {
         }
       } else beats.reset();
 
-      const geo = geometry(game, width, stageH, o.level);
+      scene.updateRange(game, dt, calm);
+      const geo = geometry(game, width, stageH, o.level, o.style, scene.range);
+      const hv = hearRef.current;
+      const voice: Voice = { midi: hv.matched, cents: hv.cents };
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintScene(g, game, scene, geo, now, dt, calm);
+      paintScene(g, game, scene, geo, now, dt, calm, o.style, voice);
       gs.setTransform(dpr, 0, 0, dpr, 0, 0);
       paintStrip(gs, game, byId, laneClef.clef, laneClef.fifths, width, strip, dt, now, calm);
 
@@ -246,7 +268,7 @@ export default function SolfegeTrainer({ config }: { config: SolfegeConfig }) {
     clearInterval(m.timer);
     m.stream.getTracks().forEach((t) => t.stop());
     mic.current = null;
-    hearRef.current = { heard: null, cents: null };
+    hearRef.current = { heard: null, cents: null, matched: null };
     game.hear(null, performance.now());
     setMicState("off");
   }, [game]);
@@ -270,7 +292,7 @@ export default function SolfegeTrainer({ config }: { config: SolfegeConfig }) {
         analyser.getFloatTimeDomainData(buf);
         const midi = stab.push(buf, a.context.sampleRate);
         const r = game.hear(midi, performance.now());
-        hearRef.current = r && midi != null ? { heard: midi, cents: r.expected != null ? Math.round((r.matched - r.expected) * 100) : null } : { heard: null, cents: null };
+        hearRef.current = r && midi != null ? { heard: midi, matched: r.expected != null ? r.matched : midi, cents: r.expected != null ? Math.round((r.matched - r.expected) * 100) : null } : { heard: null, cents: null, matched: null };
       }, 55);
       mic.current = { stream, analyser, timer, stab, buf };
       setMicState("on");
@@ -429,6 +451,13 @@ export default function SolfegeTrainer({ config }: { config: SolfegeConfig }) {
         </div>
       )}
 
+      <div className="sf-styles" role="radiogroup" aria-label="Kiểu luyện">
+        {SCENE_STYLES.map((s) => (
+          <button key={s.key} type="button" role="radio" aria-checked={style === s.key} className={style === s.key ? "on" : ""} onClick={() => chooseStyle(s.key)}>
+            <span aria-hidden>{s.icon}</span> {s.label}
+          </button>
+        ))}
+      </div>
       <div className="sf-stage" style={{ height: stageH }}>
         <canvas ref={stageRef} style={{ width: "100%", height: stageH }} aria-label="Cảnh luyện xướng âm" role="img" />
         {info.finished && (

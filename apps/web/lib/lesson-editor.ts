@@ -62,7 +62,9 @@ async function ownedCourseIds(u: PermUser): Promise<Set<string>> {
 export async function editorCourses(u: PermUser) {
   const db = getDb();
   if (!isAdmin(u) && !isTeacher(u)) throw new LibError(403, "Không có quyền soạn bài.");
-  const rows = await db.select({ id: schema.courses.id, name: schema.courses.name, ownerId: schema.courses.ownerId }).from(schema.courses).orderBy(asc(schema.courses.name));
+  // Giáo trình trong thùng rác không gắn thêm bài được.
+  const rows = (await db.select({ id: schema.courses.id, name: schema.courses.name, ownerId: schema.courses.ownerId, approvalStatus: schema.courses.approvalStatus }).from(schema.courses).orderBy(asc(schema.courses.name)))
+    .filter((c) => c.approvalStatus !== "deleted").map(({ approvalStatus: _s, ...c }) => c);
   return isAdmin(u) ? rows : rows.filter((c) => c.ownerId === u.id);
 }
 

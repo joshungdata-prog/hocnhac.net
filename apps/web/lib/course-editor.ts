@@ -3,7 +3,7 @@
  * - Admin 1 tạo/sửa mọi giáo trình, giao cho giáo viên (owner), lưu là duyệt.
  * - Giáo viên tạo/sửa giáo trình của mình; giáo trình luôn riêng tư và về "chờ duyệt" sau mỗi lần lưu;
  *   trả phí thì chờ duyệt bán, trừ khi giá không đổi so với lần đã duyệt.
- * Chưa có xóa giáo trình (bản cũ xóa hẳn cả bài và ghi danh).
+ * Xóa giáo trình là xóa mềm (thùng rác, khôi phục được); bản cũ xóa hẳn cả bài và ghi danh nên không chép.
  */
 import { randomBytes } from "node:crypto";
 import { asc, eq, inArray } from "drizzle-orm";
@@ -51,6 +51,7 @@ export async function listCourses(u: PermUser) {
       accessType: c.accessType ?? "private", price: Number(c.price ?? 0), commercialStatus: c.commercialStatus ?? "", approvalStatus: c.approvalStatus ?? "approved",
       approvalNote: String((c.legacy as Legacy).approval_note ?? ""),
       lessons: counts.filter((x) => x.c === c.id && !deleted.has(x.l)).length,
+      deletedAt: c.approvalStatus === "deleted" ? String((c.legacy as Legacy).deleted_at ?? "") : null,
     })),
   };
 }
@@ -62,6 +63,7 @@ export async function saveCourse(u: PermUser, input: CourseInput) {
   const [old] = input.id ? await db.select().from(C).where(eq(C.id, String(input.id))) : [];
   if (input.id && !old) throw new LibError(404, "Không tìm thấy giáo trình.");
   if (old && !admin && old.ownerId !== u.id) throw new LibError(403, "Không có quyền sửa giáo trình này.");
+  if (old?.approvalStatus === "deleted") throw new LibError(409, "Giáo trình đang ở thùng rác. Hãy khôi phục trước khi sửa.");
   const oldLg: Legacy = old ? { ...(old.legacy as Legacy) } : {};
 
   const name = str(input.name, 255);
@@ -116,9 +118,45 @@ export async function reviewCourse(u: PermUser, id: string, decision: "approved"
   const db = getDb();
   const [c] = await db.select().from(C).where(eq(C.id, id));
   if (!c) throw new LibError(404, "Không tìm thấy giáo trình.");
+  if (c.approvalStatus === "deleted") throw new LibError(409, "Giáo trình đang ở thùng rác.");
   const lg: Legacy = { ...(c.legacy as Legacy), approval_status: decision, approval_note: str(note, 500) };
   if (decision === "approved") Object.assign(lg, { approved_by: u.id, approved_at: isoNow() });
   await db.update(C).set({ approvalStatus: decision, approvedBy: decision === "approved" ? u.id : c.approvedBy, approvedAt: decision === "approved" ? nowStr() : c.approvedAt, legacy: lg, updatedAt: nowStr() }).where(eq(C.id, id));
   await audit(u.id, `course.${decision}`, "course", id, { approvalStatus: c.approvalStatus }, { approvalStatus: decision });
   return { ok: true };
+}
+
+async function ownCourse(u: PermUser, id: string) {
+  if (!isAdmin(u) && !isTeacher(u)) throw new LibError(403, "Không có quyền.");
+  const [c] = await getDb().select().from(C).where(eq(C.id, id));
+  if (!c) throw new LibError(404, "Không tìm thấy giáo trình.");
+  if (!isAdmin(u) && c.ownerId !== u.id) throw new LibError(403, "Chỉ chủ giáo trình hoặc Admin mới được xóa.");
+  return c;
+}
+
+/**
+ * Xóa mềm giáo trình: học viên không vào được giáo trình (coi như chưa duyệt), bài và ghi danh giữ nguyên.
+ * Bài nằm cả ở giáo trình khác vẫn học được qua giáo trình đó.
+ */
+export async function trashCourse(u: PermUser, id: string) {
+  const c = await ownCourse(u, id);
+  if (c.approvalStatus === "deleted") return { ok: true };
+  const lg: Legacy = { ...(c.legacy as Legacy), deleted_at: isoNow(), deleted_by: u.id, deleted_prev_status: c.approvalStatus ?? "approved" };
+  await getDb().update(C).set({ approvalStatus: "deleted", legacy: lg, updatedAt: nowStr() }).where(eq(C.id, id));
+  await audit(u.id, "course.trash", "course", id, { approvalStatus: c.approvalStatus }, { approvalStatus: "deleted" });
+  return { ok: true };
+}
+
+export async function restoreCourse(u: PermUser, id: string) {
+  const c = await ownCourse(u, id);
+  if (c.approvalStatus !== "deleted") return { ok: true, approvalStatus: c.approvalStatus };
+  const lg: Legacy = { ...(c.legacy as Legacy) };
+  const status = String(lg.deleted_prev_status ?? "approved");
+  delete lg.deleted_at;
+  delete lg.deleted_by;
+  delete lg.deleted_prev_status;
+  lg.approval_status = status;
+  await getDb().update(C).set({ approvalStatus: status, legacy: lg, updatedAt: nowStr() }).where(eq(C.id, id));
+  await audit(u.id, "course.restore", "course", id, { approvalStatus: "deleted" }, { approvalStatus: status });
+  return { ok: true, approvalStatus: status };
 }

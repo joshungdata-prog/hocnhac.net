@@ -70,3 +70,19 @@ describe("trạng thái duyệt", () => {
     expect(isApproved("approved")).toBe(true);
   });
 });
+
+describe("thùng rác (web mới)", () => {
+  const open = [enr({ openMode: "all" })];
+  it("giáo trình trong thùng rác: học viên đã ghi danh không vào được bài, kể cả bài free", () => {
+    expect(lessonAccessCourse(s1, lesson(), data([course("C")], open))).toBe("C");
+    expect(lessonAccessCourse(s1, lesson(), data([course("C", { approvalStatus: "deleted" })], open))).toBeNull();
+    expect(lessonAccessCourse(s1, lesson({ accessType: "free" }), data([course("C", { approvalStatus: "deleted" })], open))).toBeNull();
+  });
+  it("bài free còn nằm ở giáo trình khác chưa xóa thì vẫn học được qua giáo trình đó", () => {
+    const l = lesson({ accessType: "free", courseIds: ["C", "D"], orders: { C: 1, D: 1 } });
+    expect(lessonAccessCourse(s1, l, data([course("C", { approvalStatus: "deleted" }), course("D")], open))).toBe("D");
+  });
+  it("bài trong thùng rác: học viên không vào được", () => {
+    expect(lessonAccessCourse(s1, lesson({ approvalStatus: "deleted" }), data([course("C")], open))).toBeNull();
+  });
+});

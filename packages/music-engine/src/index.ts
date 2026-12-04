@@ -6,6 +6,7 @@ export {
   type TimelineOptions, type Beat,
 } from "./timeline";
 export { extractMxl, isZip } from "./mxl";
+export { scoreMetadata, type ScoreMeta, type ScorePartMeta } from "./meta";
 export { PianoSampler, click, type Instrument } from "./audio/sampler";
 export { CountVoice, countInPlan, woodClick, COUNT_WORDS, type CountHit, type SoundHandle } from "./audio/count-voice";
 export { Transport, type CountInOptions, type TransportOptions, type MediaTrack, type TransportState } from "./audio/transport";

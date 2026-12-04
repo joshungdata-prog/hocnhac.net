@@ -1,0 +1,7 @@
+{
+  "name": "gl",
+  "version": "0.0.0-hocnhac-stub",
+  "description": "Thay cho gl (phụ thuộc tùy chọn của opensheetmusicdisplay, chỉ dùng để vẽ ảnh trên server). Web không dùng; bỏ đi để không phải biên dịch native khi deploy và không kéo theo node-gyp/tar có lỗ hổng.",
+  "main": "index.js",
+  "license": "MIT"
+}

@@ -430,7 +430,7 @@ function DetailPane({ d, myFolders, onChanged, onClosed, onShare }: { d: Detail;
       } catch (e) {
         const lessons = (e as { body?: { lessons?: number } }).body?.lessons;
         if (!lessons) throw e;
-        if (!confirm(`Tài nguyên đang dùng trong ${lessons} bài học. Vẫn bỏ vào thùng rác? Bài học sẽ báo thiếu file cho tới khi khôi phục.`)) return;
+        if (!confirm(`Tài nguyên đang dùng trong ${lessons} bài học. Vẫn bỏ vào thùng rác? Bài học có thể không mở được file này cho tới khi khôi phục.`)) return;
         await api(`${base}?force=1`, "DELETE");
       }
     }, onClosed);

@@ -14,7 +14,7 @@ export default async function AccountPage() {
         <h1>Xin chào, {session.name}</h1>
         <p className="muted">Vai trò: {ROLE_LABEL[session.role] ?? session.role}</p>
         <p><a href="/bai-hoc">Bài học có bản nhạc (trình phát mới)</a></p>
-        {(session.role === "admin" || session.role === "teacher") && <p><a href="/thu-vien">Thư viện tài nguyên (bản thử)</a></p>}
+        {(session.role === "admin" || session.role === "teacher") && <><p><a href="/soan-bai">Soạn bài (bản thử)</a></p><p><a href="/thu-vien">Thư viện tài nguyên (bản thử)</a></p></>}
         <p><a href="/cong-cu">Công cụ âm nhạc miễn phí</a></p>
         <LogoutButton />
       </div>

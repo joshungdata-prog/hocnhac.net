@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { schema } from "@hocnhac/db";
 import { getDb } from "@/lib/db";
 import type { SessionData as Session } from "@/lib/auth";
+import { lessonAccessCourse, toAccessEnrollment, type AccessData, type AccessLesson, type AccessUser } from "@/lib/lesson-access";
 
 /** Các trường của bản ghi bài học gốc (V10.14F) mà trình phát cần. */
 export interface LegacyLesson {
@@ -52,26 +53,43 @@ export function toPlayerLesson(row: { id: string; title: string; legacy: unknown
   };
 }
 
-/**
- * Quyền vào bài trên bản thử nghiệm (giai đoạn 2). Cố ý HẸP hơn bản cũ để không lỡ mở rộng quyền:
- * admin vào mọi bài; giáo viên chỉ vào bài thuộc giáo trình do mình sở hữu. Học viên chưa vào được
- * cho tới khi chép đủ luật của lesson-access.php (khu học viên, giai đoạn sau).
- */
-export function canOpenLessonOnStaging(session: Pick<Session, "uid" | "role">, courseOwners: (string | null)[]): boolean {
-  if (session.role === "admin") return true;
-  if (session.role === "teacher") return courseOwners.some((o) => o === session.uid);
-  return false;
+/** Đọc đủ dữ liệu để xét quyền một bài (bài, giáo trình, ghi danh, người dùng hiện tại). */
+export async function loadAccessContext(lessonIds: string[], userId: string) {
+  const db = getDb();
+  const links = lessonIds.length
+    ? await db.select().from(schema.courseLessons).where(inArray(schema.courseLessons.lessonId, lessonIds))
+    : [];
+  const courseIds = [...new Set(links.map((l) => l.courseId))];
+  const [courseRows, enrollRows, [user]] = await Promise.all([
+    courseIds.length ? db.select().from(schema.courses).where(inArray(schema.courses.id, courseIds)) : Promise.resolve([]),
+    courseIds.length ? db.select().from(schema.enrollments).where(inArray(schema.enrollments.courseId, courseIds)) : Promise.resolve([]),
+    db.select({ id: schema.users.id, role: schema.users.role, active: schema.users.active }).from(schema.users).where(eq(schema.users.id, userId)).limit(1),
+  ]);
+  const data: AccessData = {
+    courses: new Map(courseRows.map((c) => [c.id, { id: c.id, ownerId: c.ownerId, accessType: c.accessType, approvalStatus: c.approvalStatus }])),
+    enrollments: enrollRows.map(toAccessEnrollment),
+  };
+  const accessLesson = (row: { id: string; accessType: string | null; approvalStatus: string | null }): AccessLesson => {
+    const mine = links.filter((l) => l.lessonId === row.id).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+    return {
+      id: row.id,
+      accessType: row.accessType,
+      approvalStatus: row.approvalStatus,
+      courseIds: mine.map((l) => l.courseId),
+      orders: Object.fromEntries(mine.map((l) => [l.courseId, l.sortOrder])),
+    };
+  };
+  const accessUser: AccessUser | null = user ? { id: user.id, role: user.role, active: user.active } : null;
+  return { data, accessLesson, user: accessUser };
 }
 
 export async function loadLessonWithAccess(id: string, session: Session) {
   const db = getDb();
   const [row] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, id)).limit(1);
   if (!row) return { status: "not_found" as const };
-  const owners = await db
-    .select({ owner: schema.courses.ownerId })
-    .from(schema.courseLessons)
-    .innerJoin(schema.courses, eq(schema.courses.id, schema.courseLessons.courseId))
-    .where(eq(schema.courseLessons.lessonId, id));
-  if (!canOpenLessonOnStaging(session, owners.map((o) => o.owner))) return { status: "forbidden" as const };
-  return { status: "ok" as const, row };
+  // Đọc lại tài khoản từ DB: tài khoản bị khóa hay đổi vai trò thì phiên cũ không còn tác dụng.
+  const ctx = await loadAccessContext([id], session.uid);
+  const course = lessonAccessCourse(ctx.user, ctx.accessLesson(row), ctx.data);
+  if (!course) return { status: "forbidden" as const };
+  return { status: "ok" as const, row, courseId: course };
 }

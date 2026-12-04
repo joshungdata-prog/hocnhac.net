@@ -15,6 +15,7 @@
 - Staging Hostinger chạy, admin đăng nhập bằng mật khẩu cũ. Giai đoạn 0 và 1 xong.
 - `packages/music-engine`: đọc MusicXML/MXL, trải thứ tự lặp như V10.14F, bản đồ tempo, đồng hồ phát theo AudioContext,
   piano Salamander, metronome, beat/vocal, bản đồ tọa độ nốt, vạch con trỏ và viên bi. 33 test.
-- `/bai-hoc` (admin) và `/bai-hoc/[id]`: trình phát mới. Quyền tạm thời hẹp hơn bản cũ (admin, giáo viên sở hữu giáo trình).
+- `/bai-hoc` và `/bai-hoc/[id]`: trình phát mới. Quyền vào bài chép đúng lesson-access.php (`apps/web/lib/lesson-access.ts`):
+  so trên dữ liệu thật, 648/648 cặp tài khoản × bài giống bản PHP. Vai trò và trạng thái khóa đọc lại từ DB mỗi lần.
 - Học liệu phát qua `/api/bai-hoc/[id]/media/[kind]` sau khi kiểm tra quyền (MEDIA_BASE_URL hoặc MEDIA_ROOT).
 - Ghi nhận: uploads/ của web PHP đang truy cập công khai nếu biết đường dẫn (chỉ chặn file script), kể cả bài trả phí.

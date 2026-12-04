@@ -1,8 +1,14 @@
 {
   "name": "hocnhac-v11",
   "private": true,
-  "workspaces": ["apps/*", "packages/*", "tools/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "tools/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "npm run dev -w @hocnhac/web",
     "build": "npm run build -w @hocnhac/web",
@@ -10,7 +16,9 @@
     "test": "npm run test --workspaces --if-present",
     "db:push": "npm run push -w @hocnhac/db",
     "migrate:dry": "npm run dry -w @hocnhac/migrate --",
-    "migrate:apply": "npm run apply -w @hocnhac/migrate --"
+    "migrate:apply": "npm run apply -w @hocnhac/migrate --",
+    "build:hostinger": "sh scripts/build-hostinger.sh",
+    "start:hostinger": "node hostinger-app/server.js"
   },
   "devDependencies": {
     "typescript": "5.9.3",

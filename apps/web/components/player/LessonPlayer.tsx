@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   beatTicks, buildScoreLayout, buildTimeline, extractMxl, hitTest, isZip, parseMusicXml, PianoSampler, playheadAt,
-  Transport, type PlayheadState, type Score, type ScoreLayout, type Timeline,
+  PPQ, Transport, type PlayheadState, type Score, type ScoreLayout, type Timeline,
 } from "@hocnhac/music-engine";
 import type { LessonForPlayer } from "@/lib/lesson";
 import { readOsmdLayout, type OsmdLike } from "./osmd-layout";
@@ -35,6 +35,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     beat: lesson.hasBeat,
     vocal: false,
     metronome: false,
+    countIn: true,
     ball: true,
     cursor: true,
     calm: false,
@@ -183,6 +184,15 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     return () => cancelAnimationFrame(raf);
   }, [paint]);
 
+  /** Đếm vào 2 ô nhịp như bản cũ, theo nhịp của ô đầu bài. */
+  const countInPlan = useCallback(() => {
+    const e = eng.current;
+    if (!e || !optRef.current.countIn) return null;
+    const ts = e.score.measures.find((m) => !m.implicit)?.timeSignature ?? e.score.measures[0]?.timeSignature;
+    if (!ts) return null;
+    return { beats: ts.beats * 2, unitTicks: Math.round((4 * PPQ) / ts.beatType), perBar: ts.beats };
+  }, []);
+
   /** Tạo âm thanh ở lần bấm phát đầu tiên (trình duyệt yêu cầu thao tác người dùng). */
   const ensureTransport = useCallback(async () => {
     const e = eng.current;
@@ -204,6 +214,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         tracks,
         rate: bpm / lesson.tempo,
         muted: () => !optRef.current.piano,
+        countIn: countInPlan(),
         onEnded: () => setPlaying(false),
       });
     }
@@ -250,11 +261,12 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
   useEffect(() => {
     const t = eng.current?.transport;
     t?.setMetronome(opt.metronome);
+    t?.setCountIn(countInPlan());
     if (beatRef.current) beatRef.current.muted = !opt.beat;
     if (vocalRef.current) vocalRef.current.muted = !opt.vocal;
     const tick = t?.currentTick() ?? 0;
     paint(tick, false);
-  }, [opt, paint]);
+  }, [opt, paint, countInPlan]);
 
   useEffect(() => {
     eng.current?.transport?.setRate(bpm / lesson.tempo);
@@ -323,6 +335,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
           {lesson.hasBeat && <Toggle on={opt.beat} onClick={() => toggle("beat")}>Beat</Toggle>}
           {lesson.hasVocal && <Toggle on={opt.vocal} onClick={() => toggle("vocal")}>Vocal</Toggle>}
           <Toggle on={opt.metronome} onClick={() => toggle("metronome")}>Metronome</Toggle>
+          <Toggle on={opt.countIn} onClick={() => toggle("countIn")}>Đếm vào</Toggle>
           <Toggle on={opt.ball} onClick={() => toggle("ball")}>Viên bi</Toggle>
           <Toggle on={opt.cursor} onClick={() => toggle("cursor")}>Vạch</Toggle>
           <Toggle on={opt.calm} onClick={() => toggle("calm")}>Giảm chuyển động</Toggle>

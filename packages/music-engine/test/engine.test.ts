@@ -60,9 +60,12 @@ describe("đọc MusicXML", () => {
     expect(tied.durationTicks).toBe(2 * PPQ);
     expect(tl.notes.find((x) => x.playTick === 4 * PPQ)).toBeUndefined();
     expect(tl.steps.some((s) => s.playTick === 4 * PPQ)).toBe(true);
-    // Viên bi giữ nốt nối khi đang vang.
-    const step = tl.steps.find((s) => s.playTick === 4 * PPQ)!;
-    expect(step.melodyNoteId).toBe(tied.noteId);
+    // Viên bi chuyển sang đầu nốt được nối ở ô sau.
+    const s = parse(xml);
+    const step = tl.steps.find((st) => st.playTick === 4 * PPQ)!;
+    const cont = s.notes.find((n) => n.tieStop)!;
+    expect(step.melodyNoteId).toBe(cont.id);
+    expect(tl.steps.find((st) => st.playTick === 3 * PPQ)!.melodyNoteId).toBe(tied.noteId);
   });
 
   it("dấu lặng: viên bi không có nốt", () => {

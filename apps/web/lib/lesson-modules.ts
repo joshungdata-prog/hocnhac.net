@@ -4,7 +4,7 @@
 export const MODULE_CATALOG = [
   ["video", "Video mẫu", "🎬"], ["lesson", "Bài học", "🎹"], ["refine", "Hoàn thiện & Củng cố", "🎧"], ["live", "Live", "📹"],
   ["whiteboard", "Bảng trắng", "📝"], ["rhythm", "Kỹ năng tiết tấu", "🥁"], ["brass", "Học Kèn & Hòa tấu", "🎺"], ["drum", "HỌC TRỐNG - Hocnhac.net", "🥁"],
-  ["band", "Band Studio · Tổng phổ & Backing track", "🎛"], ["solfege", "Luyện xướng âm – Người que", "🏃"], ["ear", "Kỹ năng thẩm âm", "👂"],
+  ["band", "Band Studio · Tổng phổ & Backing track", "🎛"], ["solfege", "Luyện xướng âm", "🎤"], ["ear", "Kỹ năng thẩm âm", "👂"],
   ["ai", "Học nhạc cùng trợ lý AI", "🤖"], ["review", "Nhận xét & Đánh giá", "📊"],
 ] as const;
 export const defaultModules = () => MODULE_CATALOG.map(([key, name, icon], i) => ({ key, name, icon, enabled: ["video", "lesson", "refine", "review"].includes(key), order: i + 1 }));

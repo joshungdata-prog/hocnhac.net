@@ -16,7 +16,7 @@ const SUB: Record<string, string> = {
   lesson: "Bản nhạc tương tác: nghe, xem bi chạy, luyện theo tempo",
   note: "Ghi chú của bài học",
   whiteboard: "Viết, vẽ, ký hiệu ngay trên bảng (chỉ trên máy này)",
-  solfege: "Hát đúng tên nốt để nhân vật bước tới: dùng micro hoặc phím ảo",
+  solfege: "Hát đúng tên nốt để tiến tới: dùng micro hoặc phím ảo, chọn kiểu luyện bạn thích",
 };
 
 export default async function LessonPage({ params }: { params: Promise<{ id: string }> }) {
@@ -49,7 +49,8 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const video = videoSource(String(lg.video ?? ""));
   const content = htmlToText(String(lg.content ?? ""));
   const excerpt = htmlToText(String(lg.excerpt ?? ""));
-  const mods = lessonModuleOrder(lg.modules);
+  // Xướng âm không còn dùng người que: tên cũ lưu trong bài được hiện theo tên mới.
+  const mods = lessonModuleOrder(lg.modules).map((m) => (m.key === "solfege" ? { ...m, name: m.name.replace(/\s*[–-]\s*Người que\s*$/i, ""), icon: m.icon === "🏃" || !m.icon ? "🎤" : m.icon } : m));
   const ready = mods.filter((m) => READY.has(m.key));
   const pending = mods.filter((m) => !READY.has(m.key));
   const numbered = ready.length > 1;

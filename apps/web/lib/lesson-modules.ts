@@ -129,3 +129,41 @@ export function htmlToText(html: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** Module có cấu hình riêng (modules[].content) chứa đường dẫn file; file chỉ phát qua route có kiểm quyền. */
+export const MODULE_FILES: Record<string, readonly string[]> = { solfege: ["xml"] };
+const FILE_EXT: Record<string, RegExp> = { xml: /\.(musicxml|xml)$/i, beat: /\.(mp3|m4a|wav|ogg)$/i };
+
+/** Cấu hình JSON (modules[].content) của một module đang bật; {} nếu trống hoặc hỏng. */
+export function moduleContent(v: unknown, key: string): Legacy | null {
+  const m = cleanModules(v).find((x) => x.key === key && x.enabled) as (ModuleRow & { content?: unknown }) | undefined;
+  if (!m) return null;
+  try {
+    const c = typeof m.content === "string" ? (m.content.trim() ? JSON.parse(m.content) : {}) : m.content ?? {};
+    return c && typeof c === "object" && !Array.isArray(c) ? (c as Legacy) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Đường dẫn file cũ trong cấu hình module (chỉ file trong uploads/, đúng đuôi), null nếu không hợp lệ. */
+export function moduleFileValue(content: Legacy | null, key: string, field: string): string | null {
+  if (!content || !MODULE_FILES[key]?.includes(field)) return null;
+  const v = String(content[field] ?? "").trim().replace(/^\/+/, "");
+  if (!v || !/^uploads\//.test(v) || v.includes("..") || /[?#\\]/.test(v) || !FILE_EXT[field]?.test(v)) return null;
+  return v;
+}
+
+/**
+ * Cấu hình đưa xuống trình duyệt: đường dẫn file cũ đổi thành route /api/bai-hoc/<id>/mo-dun/<key>/<field>/<tên file>
+ * (route kiểm quyền vào bài trước khi trả file). Trường file không hợp lệ thành "" để module dùng bản mẫu (như bản cũ).
+ */
+export function clientModuleConfig(lessonId: string, key: string, content: Legacy | null): string {
+  const out: Legacy = { ...(content ?? {}) };
+  for (const f of MODULE_FILES[key] ?? []) {
+    if (!(f in out)) continue;
+    const v = moduleFileValue(content, key, f);
+    out[f] = v ? `/api/bai-hoc/${encodeURIComponent(lessonId)}/mo-dun/${key}/${f}/${encodeURIComponent(v.split("/").pop()!)}` : "";
+  }
+  return JSON.stringify(out);
+}

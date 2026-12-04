@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanModules, defaultModules, mergeModules } from "@/lib/lesson-modules";
+import { cleanModules, clientModuleConfig, defaultModules, mergeModules, moduleContent, moduleFileValue } from "@/lib/lesson-modules";
 
 const mods = cleanModules([
   { key: "video", name: "Video mẫu", icon: "🎬", enabled: true },
@@ -52,5 +52,35 @@ describe("trang bài học", () => {
     expect(drivePreview("https://drive.google.com/file/d/1AbC_d-9/view?usp=sharing")).toBe("https://drive.google.com/file/d/1AbC_d-9/preview");
     expect(drivePreview("https://example.com/x.pdf")).toBeNull();
     expect(htmlToText("<p>Dòng 1</p><script>alert(1)</script><ul><li>A &amp; B</li></ul>")).toBe("Dòng 1\n• A & B");
+  });
+});
+
+describe("cấu hình file của module (Xướng âm…)", () => {
+  const mods = [
+    { key: "solfege", enabled: true, content: '{"xml":"uploads/admin/admin1/content/bai-viet/XA-Alphabet.musicxml","level":2}' },
+    { key: "drum", enabled: false, content: '{"xml":"uploads/a.musicxml"}' },
+  ];
+  it("đọc cấu hình module đang bật; module tắt hoặc không có thì null; JSON hỏng thì {}", () => {
+    expect(moduleContent(mods, "solfege")).toEqual({ xml: "uploads/admin/admin1/content/bai-viet/XA-Alphabet.musicxml", level: 2 });
+    expect(moduleContent(mods, "drum")).toBeNull();
+    expect(moduleContent(mods, "band")).toBeNull();
+    expect(moduleContent([{ key: "solfege", enabled: true, content: "{hỏng" }], "solfege")).toEqual({});
+    expect(moduleContent([{ key: "solfege", enabled: true, content: "" }], "solfege")).toEqual({});
+  });
+  it("chỉ nhận file trong uploads/, đúng đuôi, không có .. hay tham số", () => {
+    const c = (xml: string) => ({ xml });
+    expect(moduleFileValue(c("uploads/a/b.musicxml"), "solfege", "xml")).toBe("uploads/a/b.musicxml");
+    expect(moduleFileValue(c("/uploads/a/b.xml"), "solfege", "xml")).toBe("uploads/a/b.xml");
+    expect(moduleFileValue(c("uploads/../data/users.json"), "solfege", "xml")).toBeNull();
+    expect(moduleFileValue(c("data/users.musicxml"), "solfege", "xml")).toBeNull();
+    expect(moduleFileValue(c("https://x.com/a.musicxml"), "solfege", "xml")).toBeNull();
+    expect(moduleFileValue(c("uploads/a.php"), "solfege", "xml")).toBeNull();
+    expect(moduleFileValue(c("uploads/a.musicxml?x=1"), "solfege", "xml")).toBeNull();
+    expect(moduleFileValue(c("uploads/a.musicxml"), "solfege", "beat")).toBeNull();
+  });
+  it("cấu hình cho trình duyệt thay đường dẫn cũ bằng route có kiểm quyền, giữ các khóa khác", () => {
+    expect(JSON.parse(clientModuleConfig("lesson_1", "solfege", moduleContent(mods, "solfege")))).toEqual({ xml: "/api/bai-hoc/lesson_1/mo-dun/solfege/xml/XA-Alphabet.musicxml", level: 2 });
+    expect(JSON.parse(clientModuleConfig("lesson_1", "solfege", { xml: "data/x.json" }))).toEqual({ xml: "" });
+    expect(clientModuleConfig("lesson_1", "solfege", {})).toBe("{}");
   });
 });

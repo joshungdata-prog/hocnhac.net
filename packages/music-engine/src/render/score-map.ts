@@ -115,15 +115,25 @@ export interface PlayheadState {
   stepIndex: number;
   /** Vạch con trỏ. */
   cursor: { x: number; top: number; bottom: number } | null;
-  /** Viên bi: vị trí nốt giai điệu đang vang; resting = bè giai điệu đang nghỉ. */
-  ball: { x: number; y: number; resting: boolean; noteId: number | null } | null;
+  /**
+   * Viên bi: vị trí nốt giai điệu đang vang; resting = bè giai điệu đang nghỉ.
+   * hop = tiến độ cú nảy sang nốt kế tiếp (0 = đang đứng trên nốt).
+   */
+  ball: { x: number; y: number; resting: boolean; noteId: number | null; hop: number } | null;
+}
+
+export interface PlayheadOptions {
+  /** Viên bi nảy theo đường cong sang nốt kế tiếp ngay trước khi nốt đó vang (tắt khi giảm chuyển động). */
+  hop?: boolean;
 }
 
 /**
  * Vị trí vạch và viên bi tại một tick. Vạch trượt đều giữa hai bước liên tiếp trên cùng một dòng;
  * viên bi đứng trên nốt giai điệu và chỉ đổi chỗ khi nốt kế tiếp bắt đầu.
  */
-export function playheadAt(score: Score, tl: Timeline, layout: ScoreLayout, tick: number, last?: PlayheadState): PlayheadState {
+export function playheadAt(
+  score: Score, tl: Timeline, layout: ScoreLayout, tick: number, last?: PlayheadState, opts: PlayheadOptions = {},
+): PlayheadState {
   const i = stepIndexAt(tl, tick);
   if (i < 0) return { stepIndex: -1, cursor: null, ball: null };
   const st = tl.steps[i];
@@ -150,10 +160,40 @@ export function playheadAt(score: Score, tl: Timeline, layout: ScoreLayout, tick
   let ball: PlayheadState["ball"] = null;
   if (st.melodyNoteId !== null) {
     const p = layout.notes.get(st.melodyNoteId);
-    if (p) ball = { x: p.x, y: p.y, resting: false, noteId: st.melodyNoteId };
+    if (p) ball = { x: p.x, y: p.y, resting: false, noteId: st.melodyNoteId, hop: 0 };
+    if (ball && opts.hop) ball = hopBall(tl, layout, i, tick, ball, mi.system);
   }
-  if (!ball && last?.ball) ball = { ...last.ball, resting: true };
+  if (!ball && last?.ball) ball = { ...last.ball, resting: true, hop: 0 };
   return { stepIndex: i, cursor, ball };
+}
+
+/**
+ * Cú nảy: trong khoảng cuối của nốt giai điệu hiện tại (tối đa nửa phách, tối đa 45% độ dài nốt),
+ * viên bi bay theo đường vòng cung tới nốt kế tiếp, chạm đúng lúc nốt đó vang.
+ * Không nảy khi nốt kế tiếp là dấu lặng, ở dòng khác, hoặc sau một lần nhảy (lặp lại, coda).
+ */
+function hopBall(tl: Timeline, layout: ScoreLayout, i: number, tick: number, ball: NonNullable<PlayheadState["ball"]>, system: number) {
+  const steps = tl.steps;
+  const id = steps[i].melodyNoteId;
+  let j = i + 1;
+  while (j < steps.length && j < i + 64 && steps[j].melodyNoteId === id) j++;
+  const next = steps[j];
+  if (!next || next.melodyNoteId === null || next.melodyNoteId === id) return ball;
+  if (layout.measures[next.measure]?.system !== system) return ball;
+  for (let k = i; k < j; k++) if (!isContinuous(tl, steps[k], steps[k + 1])) return ball;
+  const to = layout.notes.get(next.melodyNoteId);
+  if (!to || to.x < ball.x) return ball;
+  let k = i;
+  while (k > 0 && steps[k - 1].melodyNoteId === id) k--;
+  const gap = next.playTick - steps[k].playTick;
+  const hopTicks = Math.min(gap * 0.45, PPQ / 2);
+  const start = next.playTick - hopTicks;
+  if (hopTicks <= 0 || tick <= start) return ball;
+  const f = Math.min(1, (tick - start) / hopTicks);
+  const e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+  const dist = Math.hypot(to.x - ball.x, to.y - ball.y);
+  const lift = Math.min(22, 6 + dist * 0.22) * Math.sin(Math.PI * f);
+  return { ...ball, x: ball.x + (to.x - ball.x) * e, y: ball.y + (to.y - ball.y) * e - lift, hop: f };
 }
 
 function isContinuous(tl: Timeline, a: CursorStep, b: CursorStep): boolean {

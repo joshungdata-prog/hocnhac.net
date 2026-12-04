@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanModules, clientModuleConfig, defaultModules, mergeModules, moduleContent, moduleFileValue } from "@/lib/lesson-modules";
+import { cleanModules, clientModuleConfig, defaultModules, mergeModules, moduleConfig, moduleContent, moduleFileValue, setModuleFile } from "@/lib/lesson-modules";
 
 const mods = cleanModules([
   { key: "video", name: "Video mẫu", icon: "🎬", enabled: true },
@@ -82,5 +82,27 @@ describe("cấu hình file của module (Xướng âm…)", () => {
     expect(JSON.parse(clientModuleConfig("lesson_1", "solfege", moduleContent(mods, "solfege")))).toEqual({ xml: "/api/bai-hoc/lesson_1/mo-dun/solfege/xml/XA-Alphabet.musicxml", level: 2 });
     expect(JSON.parse(clientModuleConfig("lesson_1", "solfege", { xml: "data/x.json" }))).toEqual({ xml: "" });
     expect(clientModuleConfig("lesson_1", "solfege", {})).toBe("{}");
+  });
+});
+
+describe("soạn bài: file riêng của Xướng âm", () => {
+  it("ghi, đổi và bỏ file trong cấu hình module, giữ các trường khác", () => {
+    const mods = cleanModules([{ key: "lesson", enabled: true }, { key: "solfege", enabled: true, content: '{"xml":"uploads/a.musicxml","tempo":80}' }]);
+    let out = setModuleFile(mods, "solfege", "xml", "library:asset_1");
+    expect(moduleConfig(out, "solfege")).toEqual({ xml: "library:asset_1", tempo: 80 });
+    expect(out.find((m) => m.key === "lesson")).toEqual(mods[0]);
+    out = setModuleFile(out, "solfege", "xml", "");
+    expect(moduleConfig(out, "solfege")).toEqual({ tempo: 80 });
+    expect(moduleContent(out, "solfege")).toEqual({ tempo: 80 });
+  });
+  it("bài chưa có module Xướng âm: thêm vào, đang tắt; cấu hình hỏng thì ghi lại mới", () => {
+    const out = setModuleFile(cleanModules([{ key: "lesson", enabled: true }]), "solfege", "xml", "uploads/x.mxl");
+    const sf = out.find((m) => m.key === "solfege")!;
+    expect(sf.enabled).toBe(false);
+    expect(moduleContent(out, "solfege")).toBeNull();
+    expect(moduleConfig(out, "solfege")).toEqual({ xml: "uploads/x.mxl" });
+    expect(moduleFileValue(moduleConfig(out, "solfege"), "solfege", "xml")).toBe("uploads/x.mxl");
+    const broken = setModuleFile(cleanModules([{ key: "solfege", enabled: true, content: "{hỏng" }]), "solfege", "xml", "library:a");
+    expect(moduleConfig(broken, "solfege")).toEqual({ xml: "library:a" });
   });
 });

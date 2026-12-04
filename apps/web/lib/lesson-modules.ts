@@ -132,11 +132,25 @@ export function htmlToText(html: string): string {
 
 /** Module có cấu hình riêng (modules[].content) chứa đường dẫn file; file chỉ phát qua route có kiểm quyền. */
 export const MODULE_FILES: Record<string, readonly string[]> = { solfege: ["xml"] };
-const FILE_EXT: Record<string, RegExp> = { xml: /\.(musicxml|xml)$/i, beat: /\.(mp3|m4a|wav|ogg)$/i };
+/** File module chọn từ thư viện (soạn bài mới) lưu ở lesson_assets với vai trò này; ưu tiên hơn đường dẫn cũ. */
+export const MODULE_FILE_ROLES: Record<string, string> = { "solfege:xml": "solfege-score" };
 
-/** Cấu hình JSON (modules[].content) của một module đang bật; {} nếu trống hoặc hỏng. */
-export function moduleContent(v: unknown, key: string): Legacy | null {
-  const m = cleanModules(v).find((x) => x.key === key && x.enabled) as (ModuleRow & { content?: unknown }) | undefined;
+/** Ghi giá trị file vào cấu hình module (modules[].content, JSON như bản cũ); "" thì bỏ trường. Thêm module (đang tắt) nếu bài chưa có. */
+export function setModuleFile(modules: ModuleRow[], key: string, field: string, value: string): ModuleRow[] {
+  const list = modules.some((m) => m.key === key) ? modules : [...modules, { key, name: CATALOG.get(key)?.name ?? key, icon: CATALOG.get(key)?.icon ?? "", enabled: false, order: modules.length + 1 }];
+  return list.map((m) => {
+    if (m.key !== key) return m;
+    const c: Legacy = { ...(moduleConfig([m], key) ?? {}) };
+    if (value) c[field] = value;
+    else delete c[field];
+    return { ...m, content: Object.keys(c).length ? JSON.stringify(c) : "" };
+  });
+}
+const FILE_EXT: Record<string, RegExp> = { xml: /\.(musicxml|xml|mxl)$/i, beat: /\.(mp3|m4a|wav|ogg)$/i };
+
+/** Cấu hình JSON (modules[].content) của một module, kể cả đang tắt; {} nếu trống hoặc hỏng, null nếu bài không có module. */
+export function moduleConfig(v: unknown, key: string): Legacy | null {
+  const m = cleanModules(v).find((x) => x.key === key) as (ModuleRow & { content?: unknown }) | undefined;
   if (!m) return null;
   try {
     const c = typeof m.content === "string" ? (m.content.trim() ? JSON.parse(m.content) : {}) : m.content ?? {};
@@ -144,6 +158,11 @@ export function moduleContent(v: unknown, key: string): Legacy | null {
   } catch {
     return {};
   }
+}
+
+/** Cấu hình JSON của một module đang bật; null nếu không có hoặc đang tắt. */
+export function moduleContent(v: unknown, key: string): Legacy | null {
+  return cleanModules(v).some((x) => x.key === key && x.enabled) ? moduleConfig(v, key) : null;
 }
 
 /** Đường dẫn file cũ trong cấu hình module (chỉ file trong uploads/, đúng đuôi), null nếu không hợp lệ. */

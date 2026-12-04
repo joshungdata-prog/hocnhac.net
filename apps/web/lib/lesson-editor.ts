@@ -12,7 +12,7 @@ import { getDb } from "@/lib/db";
 import { audit, loadAsset, permContext } from "@/lib/library/access";
 import { LibError, nowStr } from "@/lib/library/ops";
 import type { PermUser } from "@/lib/library/permissions";
-import { AUTO_PIANO, cleanModules, defaultModules, mergeModules, MODULE_CATALOG, type AutoPianoField } from "@/lib/lesson-modules";
+import { AUTO_PIANO, cleanModules, defaultModules, mergeModules, MODULE_CATALOG, moduleConfig, setModuleFile, type AutoPianoField } from "@/lib/lesson-modules";
 
 const L = schema.lessons;
 const CL = schema.courseLessons;
@@ -24,6 +24,7 @@ export const FILE_FIELDS = {
   backing: { role: "beat", kinds: ["audio"], exts: null, label: "Beat (nhạc đệm)" },
   sample: { role: "vocal", kinds: ["audio"], exts: null, label: "Vocal / audio mẫu" },
   pdf: { role: "pdf", kinds: ["pdf"], exts: null, label: "PDF bản nhạc" },
+  solfegeXml: { role: "solfege-score", kinds: ["score"], exts: ["xml", "musicxml", "mxl"], label: "Bản nhạc cho Xướng âm (MusicXML)" },
 } as const;
 export type FileField = keyof typeof FILE_FIELDS;
 
@@ -164,7 +165,7 @@ export async function lessonForEdit(u: PermUser, id: string) {
       enabled: Number(lg.auto_piano_enabled ?? 0) === 1,
       ...(Object.fromEntries((Object.keys(AUTO_PIANO) as AutoPianoField[]).map((f) => [f, (AUTO_PIANO[f] as readonly string[]).includes(String(lg[`auto_piano_${f}`])) ? String(lg[`auto_piano_${f}`]) : AUTO_PIANO[f][0]])) as Record<AutoPianoField, string>),
     },
-    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? "") },
+    legacyFiles: { xml: String(lg.xml ?? ""), backing: String(lg.backing ?? ""), sample: String(lg.sample ?? ""), pdf: String(lg.pdf ?? ""), solfegeXml: String(moduleConfig(lg.modules, "solfege")?.xml ?? "") },
   };
 }
 
@@ -305,7 +306,14 @@ export async function saveLesson(u: PermUser, input: LessonInput) {
   const fileChanges: { field: FileField; assetId: string | null }[] = [];
   for (const [field, v] of Object.entries(input.files ?? {}) as [FileField, string | null][]) {
     if (!(field in FILE_FIELDS) || v === undefined) continue;
-    if ((field === "pdf" && hidden("video")) || (field !== "pdf" && hidden("lesson"))) continue;
+    if ((field === "pdf" && hidden("video")) || (field === "solfegeXml" && hidden("solfege")) || (field !== "pdf" && field !== "solfegeXml" && hidden("lesson"))) continue;
+    if (field === "solfegeXml") {
+      // File riêng của Xướng âm nằm trong cấu hình module (modules[].content.xml) như bản cũ.
+      const value = v === null ? "" : (await checkAsset(u, field, String(v))).legacyValue;
+      lg.modules = setModuleFile(cleanModules(lg.modules), "solfege", "xml", value);
+      fileChanges.push({ field, assetId: v === null ? null : String(v) });
+      continue;
+    }
     if (v === null) {
       lg[field] = "";
       if (field === "xml") lg.xml_source = "";

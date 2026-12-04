@@ -32,3 +32,18 @@ describe("thông tin bài cho trình phát", () => {
     expect(l).toMatchObject({ tempo: 84, hasXml: true, hasBeat: true, hasVocal: false });
   });
 });
+
+import { localMediaRoot } from "../lib/media";
+describe("thư mục uploads trên cùng hosting", () => {
+  it("ưu tiên MEDIA_ROOT, rồi đường dẫn mặc định của Hostinger theo tên miền", () => {
+    expect(localMediaRoot({ MEDIA_ROOT: "/x" }, "/home/u", () => false)).toBe("/x");
+    const seen: string[] = [];
+    const exists = (p: string) => (seen.push(p), p === "/home/u/domains/hocnhac.net/public_html/uploads");
+    expect(localMediaRoot({ MEDIA_BASE_URL: "https://www.hocnhac.net" }, "/home/u", exists)).toBe("/home/u/domains/hocnhac.net/public_html");
+    expect(localMediaRoot({ MEDIA_BASE_URL: "https://hocnhac.net" }, "/home/u", () => false)).toBeNull();
+    expect(localMediaRoot({}, "/home/u", () => true)).toBeNull();
+    // Nhà lấy từ thư mục app khi os.homedir() khác.
+    const viaCwd = (p: string) => p === "/home/u7/domains/hocnhac.net/public_html/uploads";
+    expect(localMediaRoot({ MEDIA_BASE_URL: "https://hocnhac.net" }, "/root", viaCwd, "/home/u7/domains/app.site/nodejs")).toBe("/home/u7/domains/hocnhac.net/public_html");
+  });
+});

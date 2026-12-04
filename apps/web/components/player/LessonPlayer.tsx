@@ -57,7 +57,10 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     (async () => {
       try {
         const res = await fetch(mediaUrl(lesson.id, "xml"));
-        if (!res.ok) throw new Error(res.status === 403 ? "Bạn chưa có quyền mở bài này." : "Không tải được bản nhạc.");
+        if (!res.ok) {
+          const why = (await res.text().catch(() => "")).slice(0, 200);
+          throw new Error(res.status === 403 ? "Bạn chưa có quyền mở bài này." : `Không tải được bản nhạc. ${why}`.trim());
+        }
         const bytes = new Uint8Array(await res.arrayBuffer());
         const xml = isZip(bytes) ? extractMxl(bytes) : new TextDecoder().decode(bytes);
         const score = parseMusicXml(xml);

@@ -34,6 +34,8 @@ export interface TransportOptions {
   /** Bè/nốt bị tắt tiếng (theo PlayNote). */
   muted?: (note: Timeline["notes"][number]) => boolean;
   onEnded?: () => void;
+  /** Nơi nhận tiếng metronome (để chỉnh âm lượng riêng); mặc định loa. */
+  clickOutput?: AudioNode;
   /**
    * Đếm vào 2 ô nhịp trước khi phát, như bản cũ: ô 1 "one two three four", ô 2 "one and two and…".
    * `beats`/`beatType` = nhịp của bản nhạc, `unitTicks` = độ dài một phách viết.
@@ -259,7 +261,7 @@ export class Transport {
     while (this.beatIndex < beats.length && beats[this.beatIndex].playTick < to) {
       const b = beats[this.beatIndex++];
       if (b.playTick < from - 1 || !this.opts.metronome) continue;
-      click(this.ctx, this.timeOf(b.playTick, a), b.downbeat);
+      click(this.ctx, this.timeOf(b.playTick, a), b.downbeat, this.opts.clickOutput);
     }
   }
 

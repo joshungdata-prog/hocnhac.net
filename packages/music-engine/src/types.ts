@@ -51,6 +51,8 @@ export interface Part {
   id: string;
   name: string;
   staves: number;
+  /** Nhạc cụ khai báo trong part-list (bản trống: mỗi tiếng trống một nhạc cụ). */
+  instruments?: { id: string; name: string; midiUnpitched: number | null }[];
 }
 
 /** Khóa nhạc của một khuông. */
@@ -100,6 +102,12 @@ export interface Note {
   clef: Clef;
   /** Hóa biểu (số dấu thăng dương, giáng âm) tại nốt này. */
   keyFifths: number;
+  /** Nốt không cao độ (bộ gõ). */
+  unpitched?: boolean;
+  /** id nhạc cụ (<instrument id>) của nốt, dùng cho bản trống. */
+  instrument?: string | null;
+  /** Kiểu đầu nốt (x, normal, circle-x…). */
+  notehead?: string | null;
 }
 
 export interface TempoMark {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanModules, clientModuleConfig, defaultModules, mergeModules, moduleConfig, moduleContent, moduleFileValue, setModuleFile } from "@/lib/lesson-modules";
+import { cleanModules, clientModuleConfig, defaultModules, mergeModules, moduleClientConfig, moduleConfig, moduleContent, moduleFileValue, setModuleFile } from "@/lib/lesson-modules";
 
 const mods = cleanModules([
   { key: "video", name: "Video mẫu", icon: "🎬", enabled: true },
@@ -104,5 +104,23 @@ describe("soạn bài: file riêng của Xướng âm", () => {
     expect(moduleFileValue(moduleConfig(out, "solfege"), "solfege", "xml")).toBe("uploads/x.mxl");
     const broken = setModuleFile(cleanModules([{ key: "solfege", enabled: true, content: "{hỏng" }]), "solfege", "xml", "library:a");
     expect(moduleConfig(broken, "solfege")).toEqual({ xml: "library:a" });
+  });
+});
+
+describe("cấu hình Học trống đưa xuống trình duyệt", () => {
+  const mods = [{ key: "drum", enabled: true, content: '{"xml":"uploads/admin/a/Drum.musicxml","beat":"uploads/admin/a/beat.mp3","bpm":104,"beat_offset":0.2}' }];
+  it("đường dẫn cũ đổi thành route kiểm quyền, giữ tempo và độ lệch beat", () => {
+    const cfg = moduleClientConfig("lesson_1", "drum", mods, new Set<string>());
+    expect(cfg.xml).toBe("/api/bai-hoc/lesson_1/mo-dun/drum/xml/Drum.musicxml");
+    expect(cfg.beat).toBe("/api/bai-hoc/lesson_1/mo-dun/drum/beat/beat.mp3");
+    expect(cfg.bpm).toBe(104);
+    expect(cfg.beat_offset).toBe(0.2);
+  });
+  it("file chọn từ thư viện được ưu tiên; module tắt thì không có file", () => {
+    const cfg = moduleClientConfig("lesson_1", "drum", mods, new Set(["drum-beat"]));
+    expect(cfg.beat).toBe("/api/bai-hoc/lesson_1/mo-dun/drum/beat/thu-vien");
+    const off = moduleClientConfig("lesson_1", "drum", [{ ...mods[0], enabled: false }], new Set<string>());
+    expect(off.xml).toBeUndefined();
+    expect(moduleFileValue({ beat: "uploads/a/x.exe" }, "drum", "beat")).toBeNull();
   });
 });

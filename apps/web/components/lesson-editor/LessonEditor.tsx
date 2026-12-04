@@ -6,13 +6,15 @@ import { useEffect, useState } from "react";
 import { api } from "@/components/library/uploader";
 import AssetPicker, { type PickedAsset } from "./AssetPicker";
 
-type FileField = "xml" | "backing" | "sample" | "pdf" | "solfegeXml";
+type FileField = "xml" | "backing" | "sample" | "pdf" | "solfegeXml" | "drumXml" | "drumBeat";
 const FIELDS: { key: FileField; label: string; kind: string; exts: readonly string[] | null; module: string; hint: string }[] = [
   { key: "xml", label: "Bản nhạc tương tác (MusicXML)", kind: "score", exts: ["xml", "musicxml", "mxl"], module: "lesson", hint: "Trình phát đọc file này để hiện bản nhạc và chạy bi." },
   { key: "backing", label: "Beat (nhạc đệm)", kind: "audio", exts: null, module: "lesson", hint: "Phát cùng bản nhạc, theo tempo của bài." },
   { key: "sample", label: "Vocal / audio mẫu", kind: "audio", exts: null, module: "lesson", hint: "Giọng hát hoặc bản thu mẫu." },
   { key: "pdf", label: "PDF bản nhạc", kind: "pdf", exts: null, module: "video", hint: "Cho học viên xem hoặc in." },
   { key: "solfegeXml", label: "Bản nhạc cho Xướng âm (MusicXML)", kind: "score", exts: ["xml", "musicxml", "mxl"], module: "solfege", hint: "Bài luyện xướng âm đọc file này. Không chọn thì dùng bài mẫu Đô trưởng." },
+  { key: "drumXml", label: "Bản trống (MusicXML)", kind: "score", exts: ["xml", "musicxml", "mxl"], module: "drum", hint: "Bản nhạc trống cho phần Học trống. Không chọn thì dùng bài mẫu nhịp rock." },
+  { key: "drumBeat", label: "Nhạc beat cho Học trống", kind: "audio", exts: null, module: "drum", hint: "Beat không có tiếng trống, phát cùng bản trống theo tempo." },
 ];
 
 interface Course { id: string; name: string }
@@ -38,7 +40,7 @@ const BLANK: Lesson = {
   id: "", title: "", lessonCode: "", level: "", accessType: "private", price: 0, approvalStatus: "", commercialStatus: "", guestPreview: false,
   previewStart: 1, previewEnd: 8, showHome: false, excerpt: "", content: "", video: "", tempo: 60, showMeasureNumbers: false, accuracy: 90,
   catalogAuthor: "", catalogSinger: "", lessonNo: 1, primaryCourseId: "", order: 1, courseIds: [], files: {}, allowedModules: null,
-  legacyFiles: { xml: "", backing: "", sample: "", pdf: "", solfegeXml: "" }, modules: [],
+  legacyFiles: { xml: "", backing: "", sample: "", pdf: "", solfegeXml: "", drumXml: "", drumBeat: "" }, modules: [],
   autoPiano: { enabled: false, style: "mixed", level: "basic", melody: "separate", left: "root", form: "vocal" },
 };
 const STATUS: Record<string, [string, string]> = { approved: ["Đã duyệt", "ok"], pending: ["Chờ duyệt", "warn"], rejected: ["Bị trả lại", "bad"] };

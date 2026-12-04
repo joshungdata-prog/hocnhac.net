@@ -276,7 +276,22 @@ export function paintStaffTimeline(
       for (let p = -2; p >= e.pos; p -= 2) g.fillRect(ex - hw * 0.3, Math.round(yOf(c.track, p)) - 0.5, hw * 1.6, 1);
       for (let p = 10; p <= e.pos; p += 2) g.fillRect(ex - hw * 0.3, Math.round(yOf(c.track, p)) - 0.5, hw * 1.6, 1);
       g.restore();
-      drawGlyph(g, code, ex, y, s);
+      if (e.notehead === "x" || e.notehead === "cross" || e.notehead === "circle-x") {
+        // Bản trống: đầu nốt chữ X cho hi-hat, cymbal.
+        g.save();
+        g.strokeStyle = g.fillStyle as string;
+        g.lineWidth = Math.max(1.4, sp * 0.2);
+        g.lineCap = "round";
+        const r = hw * 0.45;
+        g.beginPath();
+        g.moveTo(ex + hw / 2 - r, y - r);
+        g.lineTo(ex + hw / 2 + r, y + r);
+        g.moveTo(ex + hw / 2 + r, y - r);
+        g.lineTo(ex + hw / 2 - r, y + r);
+        if (e.notehead === "circle-x") g.arc(ex + hw / 2, y, r * 1.35, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      } else drawGlyph(g, code, ex, y, s);
       if (e.accidental && ACC[e.accidental]) {
         const ac = ACC[e.accidental];
         drawGlyph(g, ac, ex - glyphWidth(ac, s) - sp * 0.35, y, s);

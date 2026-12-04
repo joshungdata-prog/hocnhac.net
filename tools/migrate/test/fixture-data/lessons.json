@@ -1,0 +1,2 @@
+[{"id":"lesson_1","course_id":"course_a","course_ids":["course_a","course_b"],"course_orders":{"course_a":1,"course_b":5},"title":"Bài 1","access_type":"free","approval_status":"approved","modules":[{"type":"lesson"}],"xml":"uploads/admin/bai1.musicxml","created_at":"2025-02-04T08:00:00+07:00"},
+ {"id":"lesson_2","course_id":"course_a","course_ids":["course_a","course_x"],"title":"Bài 2","access_type":"private","order":2,"approval_status":"approved","modules":[],"created_at":"2025-02-05T08:00:00+07:00"}]

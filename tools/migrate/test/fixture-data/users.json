@@ -1,0 +1,8 @@
+[
+ {"id":"usr_admin","username":"admin","email":"","name":"Quản trị viên","password":"$2y$10$KSDJKDhXsE18kCF1STMBVODeBbrNKxvNbjscOs0kZ34kdp8ytrjvO","role":"admin","active":true,"created_at":"2025-01-01T08:00:00+07:00"},
+ {"id":"usr_gv000001","username":"0900000001","phone":"0900000001","name":"GV Thử","nickname":"GV Thử","password":"$2y$10$KSDJKDhXsE18kCF1STMBVODeBbrNKxvNbjscOs0kZ34kdp8ytrjvO","role":"teacher","active":true,"approval_status":"approved","access_code":"GV-0900000001","teaching_status":"active","created_at":"2025-02-01T08:00:00+07:00"},
+ {"id":"usr_hv000001","username":"0900000002","phone":"0900000002","name":"HV Thử","nickname":"HV Thử","password":"$2y$10$WNBjilhiyVBfp1iED5JnoOxo.YxFvxoRL4X.oUlJsmepNqGtXWRdS","role":"student","active":"đang học","approval_status":"approved","access_code":"HV-0900000002","birth_year":2010,"active_session_token":"abc","created_at":"2025-03-01T08:00:00+07:00"},
+ {"id":"usr_hv000002","username":"0900000003","phone":"0900000003","name":"HV Chờ","password":"$2y$10$WNBjilhiyVBfp1iED5JnoOxo.YxFvxoRL4X.oUlJsmepNqGtXWRdS","role":"student","active":false,"approval_status":"pending","created_at":"2025-03-02T08:00:00+07:00"},
+ {"id":"usr_plain","username":"0900000009","phone":"0900000009","name":"Mật khẩu thường","password":"khongbam","role":"student","active":true,"approval_status":"approved"},
+ {"id":"usr_dup","username":"0900000099","phone":"0900-000-002","name":"Trùng SĐT","password":"$2y$10$WNBjilhiyVBfp1iED5JnoOxo.YxFvxoRL4X.oUlJsmepNqGtXWRdS","role":"student","active":true,"approval_status":"approved"}
+]

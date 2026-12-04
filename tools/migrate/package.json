@@ -1,0 +1,22 @@
+{
+  "name": "@hocnhac/migrate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dry": "tsx src/cli.ts --dry-run",
+    "apply": "tsx src/cli.ts --apply",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hocnhac/db": "*",
+    "drizzle-orm": "0.45.4",
+    "mysql2": "3.26.1"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15",
+    "vitest": "5.1.2",
+    "bcryptjs": "3.0.3"
+  }
+}

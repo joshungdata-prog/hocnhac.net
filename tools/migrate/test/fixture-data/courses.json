@@ -1,0 +1,2 @@
+[{"id":"course_a","name":"Piano cơ bản","instrument":"Piano","owner_id":"usr_gv000001","visibility":"private","access_type":"private","price":"0","approval_status":"approved","created_at":"2025-02-02T08:00:00+07:00"},
+ {"id":"course_b","name":"Kèn","instrument":"Kèn","owner_id":"usr_admin","approval_status":"approved","created_at":"2025-02-03T08:00:00+07:00"}]

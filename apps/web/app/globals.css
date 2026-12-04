@@ -314,3 +314,8 @@ main.wide { max-width: 1200px; }
 .ed-mods li .ed-check { margin: 0; }
 .ed-mods li.off .ed-check { color: var(--muted); }
 .ed-mods .ed-ghost { padding: 4px 10px; }
+.ed-course-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.ed-form-actions { margin-top: 12px; }
+.ed-trash-banner { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid #fec84b; border-radius: 10px; background: color-mix(in srgb, #fec84b 14%, transparent); margin: 8px 0; font-size: 14px; }
+a.ed-ghost { display: inline-block; text-decoration: none; font-size: 14px; }
+.ed-course-info > .ed-badge { align-self: flex-start; margin-left: 0; }

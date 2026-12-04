@@ -30,7 +30,7 @@ interface Lesson {
   guestPreview: boolean; previewStart: number; previewEnd: number; showHome: boolean; excerpt: string; content: string; video: string;
   tempo: number; showMeasureNumbers: boolean; accuracy: number; catalogAuthor: string; catalogSinger: string; lessonNo: number;
   primaryCourseId: string; order: number; courseIds: string[]; files: Partial<Record<FileField, FileRef | null>>;
-  allowedModules: string[] | null; legacyFiles: Record<FileField, string>; modules: Mod[]; autoPiano: AutoPiano;
+  allowedModules: string[] | null; legacyFiles: Record<FileField, string>; modules: Mod[]; autoPiano: AutoPiano; deletedAt?: string | null; canDelete?: boolean;
 }
 
 const BLANK: Lesson = {
@@ -129,6 +129,18 @@ export default function LessonEditor({ id, role }: { id: string | null; role: st
     }
   };
 
+  const trash = async (restore: boolean) => {
+    if (!id) return;
+    if (!restore && !confirm("Đưa bài này vào thùng rác? Học viên sẽ không thấy bài nữa. Có thể khôi phục lại sau.")) return;
+    try {
+      const r = await api<{ approvalStatus?: string }>(`/api/soan-bai/${encodeURIComponent(id)}/thung-rac`, restore ? "DELETE" : "POST");
+      setL({ ...l, deletedAt: restore ? null : new Date().toISOString(), approvalStatus: restore ? r.approvalStatus ?? "approved" : "deleted" });
+      setMsg({ ok: true, text: restore ? "Đã khôi phục bài." : "Đã đưa bài vào thùng rác." });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    }
+  };
+
   const st = STATUS[l.approvalStatus];
   const extra = l.courseIds.filter((c) => c !== l.primaryCourseId);
   const courseName = (cid: string) => courses.find((c) => c.id === cid)?.name;
@@ -144,7 +156,14 @@ export default function LessonEditor({ id, role }: { id: string | null; role: st
             <button type="button" className="ed-ghost" onClick={() => review("rejected")}>Trả lại</button>
           </div>
         )}
+        {id && l.canDelete && !l.deletedAt && <button type="button" className="ed-ghost danger" onClick={() => trash(false)}>Xóa bài</button>}
       </div>
+      {l.deletedAt && (
+        <div className="ed-trash-banner">
+          <span>Bài này đang ở thùng rác: học viên không thấy, không sửa được.</span>
+          {l.canDelete && <button type="button" className="ed-primary" onClick={() => trash(true)}>Khôi phục bài</button>}
+        </div>
+      )}
       {!admin && <p className="muted small">Bài giáo viên lưu sẽ chờ Admin duyệt (như web cũ). Học viên chỉ thấy bài đã duyệt.</p>}
 
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
@@ -295,7 +314,7 @@ export default function LessonEditor({ id, role }: { id: string | null; role: st
         <div className="ed-savebar">
           {msg && <span className={msg.ok ? "ed-ok" : "err"}>{msg.text}</span>}
           {dirty && !msg && <span className="muted small">Có thay đổi chưa lưu.</span>}
-          <button type="submit" className="ed-primary" disabled={busy || !courses.length}>{busy ? "Đang lưu…" : id ? "Lưu bài" : "Tạo bài"}</button>
+          <button type="submit" className="ed-primary" disabled={busy || !courses.length || !!l.deletedAt}>{busy ? "Đang lưu…" : id ? "Lưu bài" : "Tạo bài"}</button>
         </div>
       </form>
 

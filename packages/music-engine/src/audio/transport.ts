@@ -1,6 +1,7 @@
 import type { Timeline } from "../types";
 import { secondsToTick, tickToSeconds, type Beat } from "../timeline";
 import { click, type Instrument } from "./sampler";
+import { countInPlan, woodClick, type CountVoice, type SoundHandle } from "./count-voice";
 
 /** Phần tối thiểu của HTMLMediaElement mà transport cần (beat / vocal mp3). */
 export interface MediaTrack {
@@ -34,10 +35,20 @@ export interface TransportOptions {
   muted?: (note: Timeline["notes"][number]) => boolean;
   onEnded?: () => void;
   /**
-   * Đếm vào trước khi phát (bản cũ: 2 ô nhịp). `beats` = số phách, `unitTicks` = độ dài một phách,
-   * `perBar` = số phách mỗi ô (để nhấn phách đầu).
+   * Đếm vào 2 ô nhịp trước khi phát, như bản cũ: ô 1 "one two three four", ô 2 "one and two and…".
+   * `beats`/`beatType` = nhịp của bản nhạc, `unitTicks` = độ dài một phách viết.
+   * `voice` = giọng đếm (thiếu thì chỉ có tiếng gõ).
    */
-  countIn?: { beats: number; unitTicks: number; perBar: number } | null;
+  countIn?: CountInOptions | null;
+}
+
+export interface CountInOptions {
+  beats: number;
+  beatType: number;
+  unitTicks: number;
+  voice?: CountVoice | null;
+  /** Âm lượng tiếng đếm (0…1, mặc định 0,75 như bản cũ). */
+  level?: number;
 }
 
 export type TransportState = "stopped" | "playing" | "paused";
@@ -64,6 +75,7 @@ export class Transport {
   private beatIndex = 0;
   private loop: { start: number; end: number } | null = null;
   private trackTimers: ReturnType<typeof setTimeout>[] = [];
+  private countSounds: SoundHandle[] = [];
 
   constructor(private ctx: BaseAudioContext, private tl: Timeline, private opts: TransportOptions = {}) {
     this.rate = opts.rate ?? 1;
@@ -103,10 +115,9 @@ export class Transport {
     let time = this.ctx.currentTime + 0.06;
     const ci = this.opts.countIn;
     if (ci && ci.beats > 0) {
-      // Đếm vào theo tempo tại điểm bắt đầu; nhạc bắt đầu ngay sau phách đếm cuối.
+      // Đếm vào theo tempo tại điểm bắt đầu; nhạc bắt đầu ngay sau 2 ô đếm.
       const unitSec = tickToSeconds(this.tl, startTick + ci.unitTicks, this.rate) - tickToSeconds(this.tl, startTick, this.rate);
-      for (let i = 0; i < ci.beats; i++) click(this.ctx, time + i * unitSec, i % Math.max(1, ci.perBar) === 0);
-      time += ci.beats * unitSec;
+      time += this.scheduleCountIn(ci, time, unitSec);
     }
     this.anchors = [{ time, tick: startTick }];
     this.scheduledTick = startTick;
@@ -167,9 +178,36 @@ export class Transport {
     this.state = "stopped";
   }
 
+  /** Hẹn tiếng gõ + giọng đếm; trả về độ dài phần đếm (giây). */
+  private scheduleCountIn(ci: CountInOptions, start: number, unitSec: number): number {
+    const plan = countInPlan(ci.beats, ci.beatType, unitSec);
+    const total = plan.beats * 2 * unitSec;
+    const deadline = start + total;
+    const level = ci.level ?? 0.75;
+    const voice = ci.voice?.ready ? ci.voice : null;
+    for (const h of plan.hits) {
+      const at = start + h.offset * unitSec;
+      const slotSec = unitSec * h.span;
+      this.countSounds.push(woodClick(this.ctx, at, (h.accent ? 0.18 : 0.13) * level));
+      if (!voice) continue;
+      if (h.subdivision) {
+        const slot = Math.min(slotSec * 0.92, deadline - at - 0.008);
+        const r = slot >= 0.07 ? voice.say(at, "and", slot, level * 0.9) : null;
+        if (r) this.countSounds.push(r);
+      } else if (h.number) {
+        const slot = Math.min(0.86 * slotSec, deadline - at - 0.012);
+        const r = slot >= 0.07 ? voice.say(at, h.number, slot, level * 1.05 * (h.accent ? 1.12 : 1)) : null;
+        if (r) this.countSounds.push(r);
+      }
+    }
+    return total;
+  }
+
   private halt() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    for (const s of this.countSounds) s.stop();
+    this.countSounds = [];
     this.opts.instrument?.stopAll();
     this.stopTracks();
   }

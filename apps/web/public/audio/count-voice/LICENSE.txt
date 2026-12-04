@@ -1,0 +1,7 @@
+Giọng đếm nhịp (count-in) của Học Nhạc
+=======================================
+Các file .wav trong thư mục này được tạo bằng Piper (https://github.com/rhasspy/piper, MIT) với mô hình "en-us-libritts-high" (speaker 315).
+Mô hình huấn luyện trên bộ dữ liệu LibriTTS — giấy phép CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Ghi nguồn: Zen et al., "LibriTTS: A Corpus Derived from LibriSpeech for Text-to-Speech", Interspeech 2019, http://www.openslr.org/60/
+Mô hình do dự án rhasspy/piper phát hành. Có thể dùng thương mại với điều kiện giữ dòng ghi nguồn này (ví dụ trong trang Giới thiệu/Điều khoản của app).
+Muốn dùng giọng thu thật: xem tools/make_count_voice.py (chế độ --from-recordings).

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  beatTicks, buildScoreLayout, buildTimeline, extractMxl, hitTest, isZip, parseMusicXml, PianoSampler, playheadAt,
+  beatTicks, buildScoreLayout, buildTimeline, CountVoice, extractMxl, hitTest, isZip, parseMusicXml, PianoSampler, playheadAt,
   PPQ, Transport, type PlayheadState, type Score, type ScoreLayout, type Timeline,
 } from "@hocnhac/music-engine";
 import type { LessonForPlayer } from "@/lib/lesson";
@@ -18,6 +18,7 @@ interface Engine {
   osmd: (OsmdLike & { render(): void }) | null;
   ctx: AudioContext | null;
   piano: PianoSampler | null;
+  voice: CountVoice | null;
   transport: Transport | null;
   last: PlayheadState | undefined;
 }
@@ -45,6 +46,9 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
   const scoreRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
   const ballRef = useRef<HTMLDivElement>(null);
+  const trailRef = useRef<HTMLCanvasElement>(null);
+  /** Các vị trí gần đây của viên bi (tọa độ bản nhạc) để vẽ vệt sáng. */
+  const trail = useRef<{ x: number; y: number; t: number }[]>([]);
   const beatRef = useRef<HTMLAudioElement>(null);
   const vocalRef = useRef<HTMLAudioElement>(null);
   const eng = useRef<Engine | null>(null);
@@ -66,7 +70,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         const score = parseMusicXml(xml);
         const tl = buildTimeline(score, { fixedBpm: lesson.tempo });
         if (cancelled) return;
-        eng.current = { score, tl, xml, layout: null, osmd: null, ctx: null, piano: null, transport: null, last: undefined };
+        eng.current = { score, tl, xml, layout: null, osmd: null, ctx: null, piano: null, voice: null, transport: null, last: undefined };
         const { OpenSheetMusicDisplay } = await import("opensheetmusicdisplay");
         if (cancelled || !scoreRef.current) return;
         const osmd = new OpenSheetMusicDisplay(scoreRef.current, {
@@ -130,12 +134,65 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     };
   }, [relayout]);
 
+  /**
+   * Vệt sáng sau viên bi: lưu các vị trí trong ~0,45 giây gần nhất và vẽ thành đuôi sao chổi mờ dần
+   * trên một canvas bằng đúng khung nhìn (không phải cả bản nhạc, để nhẹ trên điện thoại).
+   */
+  const drawTrail = useCallback((ball: { x: number; y: number; resting: boolean } | null) => {
+    const cv = trailRef.current;
+    const wrap = wrapRef.current;
+    if (!cv || !wrap) return;
+    const now = performance.now();
+    const pts = trail.current;
+    if (ball && !ball.resting) {
+      const lastPt = pts.at(-1);
+      // Sang dòng mới hoặc tua: bắt đầu vệt mới.
+      if (lastPt && (Math.abs(ball.y - lastPt.y) > 60 || ball.x < lastPt.x - 4)) pts.length = 0;
+      pts.push({ x: ball.x, y: ball.y, t: now });
+    } else if (!ball) pts.length = 0;
+    while (pts.length && now - pts[0].t > 450) pts.shift();
+
+    const dpr = window.devicePixelRatio || 1;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      cv.style.width = `${w}px`;
+      cv.style.height = `${h}px`;
+    }
+    cv.style.transform = `translate3d(${wrap.scrollLeft}px, ${wrap.scrollTop}px, 0)`;
+    const g = cv.getContext("2d");
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    if (pts.length < 2) return;
+    // Cùng độ lệch với viên bi (vẽ phía trên đầu nốt).
+    const ox = 6 - wrap.scrollLeft;
+    const oy = -17 - wrap.scrollTop;
+    g.lineCap = "round";
+    g.shadowColor = "rgba(18,181,176,.8)";
+    g.shadowBlur = 10;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (a.x === b.x && a.y === b.y) continue;
+      const k = 1 - (now - b.t) / 450;
+      g.strokeStyle = `rgba(95,227,220,${(0.75 * k).toFixed(3)})`;
+      g.lineWidth = 2 + 7 * k;
+      g.beginPath();
+      g.moveTo(a.x + ox, a.y + oy);
+      g.lineTo(b.x + ox, b.y + oy);
+      g.stroke();
+    }
+  }, []);
+
   /** Đặt vạch, viên bi và cuộn theo tick hiện tại. */
   const paint = useCallback((tick: number, force = false) => {
     const e = eng.current;
     if (!e?.layout) return;
-    const ph = playheadAt(e.score, e.tl, e.layout, tick, e.last);
     const o = optRef.current;
+    const ph = playheadAt(e.score, e.tl, e.layout, tick, e.last, { hop: !o.calm });
     const cur = cursorRef.current;
     if (cur) {
       if (ph.cursor && o.cursor) {
@@ -157,6 +214,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         }
       } else ball.style.display = "none";
     }
+    drawTrail(ph.ball && o.ball && !o.calm && e.transport?.state === "playing" ? ph.ball : null);
     // Tự cuộn khi vạch gần mép dưới/trên vùng nhìn.
     const wrap = wrapRef.current;
     if (wrap && ph.cursor && (force || e.transport?.state === "playing")) {
@@ -173,7 +231,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
       setPosition({ measure: e.score.measures[st.measure]?.number ?? "", progress: tick / Math.max(1, e.tl.durationTicks) });
     }
     e.last = ph;
-  }, []);
+  }, [drawTrail]);
 
   // 2. Vòng vẽ theo khung hình: chỉ đọc đồng hồ, không điều khiển thời gian.
   useEffect(() => {
@@ -193,7 +251,7 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
     if (!e || !optRef.current.countIn) return null;
     const ts = e.score.measures.find((m) => !m.implicit)?.timeSignature ?? e.score.measures[0]?.timeSignature;
     if (!ts) return null;
-    return { beats: ts.beats * 2, unitTicks: Math.round((4 * PPQ) / ts.beatType), perBar: ts.beats };
+    return { beats: ts.beats, beatType: ts.beatType, unitTicks: Math.round((4 * PPQ) / ts.beatType), voice: e.voice };
   }, []);
 
   /** Tạo âm thanh ở lần bấm phát đầu tiên (trình duyệt yêu cầu thao tác người dùng). */
@@ -204,7 +262,8 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       e.ctx = new Ctx({ latencyHint: "interactive" });
       e.piano = new PianoSampler(e.ctx, "/audio/piano-salamander/");
-      await e.piano.preload(new Set(e.tl.notes.map((n) => n.midi)));
+      e.voice = new CountVoice(e.ctx, "/audio/count-voice/");
+      await Promise.all([e.piano.preload(new Set(e.tl.notes.map((n) => n.midi))), e.voice.load()]);
     }
     if (!e.transport) {
       const tracks = [];
@@ -353,12 +412,13 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
       <div className="score-wrap" ref={wrapRef}>
         <div className="score" ref={scoreRef} onClick={onScoreClick} />
         <div className="playhead" ref={cursorRef} aria-hidden="true" />
+        <canvas className="ball-trail" ref={trailRef} aria-hidden="true" />
         <div className={`glow-ball${opt.calm ? " calm" : ""}`} ref={ballRef} aria-hidden="true" />
       </div>
 
       {lesson.hasBeat && <audio ref={beatRef} src={mediaUrl(lesson.id, "beat")} preload="auto" />}
       {lesson.hasVocal && <audio ref={vocalRef} src={mediaUrl(lesson.id, "vocal")} preload="auto" />}
-      <p className="muted small">Bấm vào bản nhạc để tua tới nốt đó. Phím cách: phát/dừng. Tempo gốc của bài: {lesson.tempo}. Âm piano: Salamander Grand Piano, CC BY 3.0.</p>
+      <p className="muted small">Bấm vào bản nhạc để tua tới nốt đó. Phím cách: phát/dừng. Tempo gốc của bài: {lesson.tempo}. Âm piano: Salamander Grand Piano, CC BY 3.0. Giọng đếm: Piper, mô hình LibriTTS (CC BY 4.0).</p>
     </div>
   );
 }

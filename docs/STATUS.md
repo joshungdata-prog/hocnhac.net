@@ -10,3 +10,11 @@
 - Quyết định: Hostinger Business Web Hosting (có Node.js), MySQL, dữ liệu tách riêng khỏi Thanh Nam Music.
 - Test đã chạy: 14 test migrate, 11 test auth, typecheck, next build, đăng nhập end-to-end trên DB fixture, import thật 2 lần trên MariaDB cục bộ (xem DATA_MAP.md).
 - Chưa làm: danh mục/checksum uploads, staging trên Hostinger, music engine, Free Tools.
+
+## 04/12/2026 (tiếp): staging chạy, giai đoạn 2 bắt đầu
+- Staging Hostinger chạy, admin đăng nhập bằng mật khẩu cũ. Giai đoạn 0 và 1 xong.
+- `packages/music-engine`: đọc MusicXML/MXL, trải thứ tự lặp như V10.14F, bản đồ tempo, đồng hồ phát theo AudioContext,
+  piano Salamander, metronome, beat/vocal, bản đồ tọa độ nốt, vạch con trỏ và viên bi. 33 test.
+- `/bai-hoc` (admin) và `/bai-hoc/[id]`: trình phát mới. Quyền tạm thời hẹp hơn bản cũ (admin, giáo viên sở hữu giáo trình).
+- Học liệu phát qua `/api/bai-hoc/[id]/media/[kind]` sau khi kiểm tra quyền (MEDIA_BASE_URL hoặc MEDIA_ROOT).
+- Ghi nhận: uploads/ của web PHP đang truy cập công khai nếu biết đường dẫn (chỉ chặn file script), kể cả bài trả phí.

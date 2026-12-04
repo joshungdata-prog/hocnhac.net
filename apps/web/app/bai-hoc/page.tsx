@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { asc } from "drizzle-orm";
+import { schema } from "@hocnhac/db";
+import { readSession, SESSION_COOKIE } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import type { LegacyLesson } from "@/lib/lesson";
+
+export default async function LessonList() {
+  const session = await readSession((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!session) redirect("/dang-nhap");
+  if (session.role !== "admin") redirect("/tai-khoan");
+  const rows = await getDb()
+    .select({ id: schema.lessons.id, title: schema.lessons.title, legacy: schema.lessons.legacy })
+    .from(schema.lessons)
+    .orderBy(asc(schema.lessons.title));
+  const withScore = rows.filter((r) => (r.legacy as LegacyLesson).xml);
+  return (
+    <main className="wide">
+      <h1>Bài học có bản nhạc ({withScore.length})</h1>
+      <p className="muted">Trang thử trình phát mới. Chỉ admin thấy danh sách này.</p>
+      <ul className="lesson-list">
+        {withScore.map((r) => {
+          const l = r.legacy as LegacyLesson;
+          return (
+            <li key={r.id}>
+              <Link href={`/bai-hoc/${encodeURIComponent(r.id)}`}>{r.title}</Link>
+              <span className="muted small"> · tempo {String(l.tempo ?? 60)}{l.backing ? " · có beat" : ""}{l.sample ? " · có vocal" : ""}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </main>
+  );
+}

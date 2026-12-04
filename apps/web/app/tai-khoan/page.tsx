@@ -13,6 +13,7 @@ export default async function AccountPage() {
       <div className="card narrow">
         <h1>Xin chào, {session.name}</h1>
         <p className="muted">Vai trò: {ROLE_LABEL[session.role] ?? session.role}</p>
+        {session.role === "admin" && <p><a href="/bai-hoc">Thử trình phát mới (danh sách bài)</a></p>}
         <LogoutButton />
       </div>
     </main>

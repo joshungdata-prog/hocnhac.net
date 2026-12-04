@@ -1,0 +1,356 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  beatTicks, buildScoreLayout, buildTimeline, extractMxl, hitTest, isZip, parseMusicXml, PianoSampler, playheadAt,
+  Transport, type PlayheadState, type Score, type ScoreLayout, type Timeline,
+} from "@hocnhac/music-engine";
+import type { LessonForPlayer } from "@/lib/lesson";
+import { readOsmdLayout, type OsmdLike } from "./osmd-layout";
+
+type Status = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready" };
+
+interface Engine {
+  score: Score;
+  tl: Timeline;
+  xml: string;
+  layout: ScoreLayout | null;
+  osmd: (OsmdLike & { render(): void }) | null;
+  ctx: AudioContext | null;
+  piano: PianoSampler | null;
+  transport: Transport | null;
+  last: PlayheadState | undefined;
+}
+
+const mediaUrl = (id: string, kind: "xml" | "beat" | "vocal") => `/api/bai-hoc/${encodeURIComponent(id)}/media/${kind}`;
+
+export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
+  const [status, setStatus] = useState<Status>({ kind: "loading" });
+  const [playing, setPlaying] = useState(false);
+  const [bpm, setBpm] = useState(lesson.tempo);
+  const [position, setPosition] = useState({ measure: "", progress: 0 });
+  const [loop, setLoop] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
+  const [opt, setOpt] = useState({
+    piano: !lesson.hasBeat,
+    beat: lesson.hasBeat,
+    vocal: false,
+    metronome: false,
+    ball: true,
+    cursor: true,
+    calm: false,
+  });
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const scoreRef = useRef<HTMLDivElement>(null);
+  const cursorRef = useRef<HTMLDivElement>(null);
+  const ballRef = useRef<HTMLDivElement>(null);
+  const beatRef = useRef<HTMLAudioElement>(null);
+  const vocalRef = useRef<HTMLAudioElement>(null);
+  const eng = useRef<Engine | null>(null);
+  const optRef = useRef(opt);
+  optRef.current = opt;
+
+  // 1. Tải và đọc bản nhạc, vẽ bằng OSMD.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(mediaUrl(lesson.id, "xml"));
+        if (!res.ok) throw new Error(res.status === 403 ? "Bạn chưa có quyền mở bài này." : "Không tải được bản nhạc.");
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const xml = isZip(bytes) ? extractMxl(bytes) : new TextDecoder().decode(bytes);
+        const score = parseMusicXml(xml);
+        const tl = buildTimeline(score, { fixedBpm: lesson.tempo });
+        if (cancelled) return;
+        eng.current = { score, tl, xml, layout: null, osmd: null, ctx: null, piano: null, transport: null, last: undefined };
+        const { OpenSheetMusicDisplay } = await import("opensheetmusicdisplay");
+        if (cancelled || !scoreRef.current) return;
+        const osmd = new OpenSheetMusicDisplay(scoreRef.current, {
+          autoResize: false,
+          backend: "svg",
+          drawTitle: true,
+          drawPartNames: false,
+          drawMeasureNumbers: lesson.showMeasureNumbers,
+          followCursor: false,
+          disableCursor: true,
+        } as ConstructorParameters<typeof OpenSheetMusicDisplay>[1]);
+        await osmd.load(xml);
+        if (cancelled) return;
+        eng.current.osmd = osmd as unknown as Engine["osmd"];
+        relayout();
+        setStatus({ kind: "ready" });
+      } catch (err) {
+        if (!cancelled) setStatus({ kind: "error", message: err instanceof Error ? err.message : "Không mở được bài." });
+      }
+    })();
+    return () => {
+      cancelled = true;
+      eng.current?.transport?.dispose();
+      void eng.current?.ctx?.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson.id]);
+
+  /** Vẽ lại và lập lại bản đồ tọa độ (đổi kích thước, xoay, toàn màn hình). */
+  const relayout = useCallback(() => {
+    const e = eng.current;
+    const host = scoreRef.current;
+    if (!e?.osmd || !host) return;
+    e.osmd.render();
+    const svg = host.querySelector("svg");
+    const hr = host.getBoundingClientRect();
+    const sr = svg?.getBoundingClientRect();
+    const offset = sr ? { x: sr.left - hr.left, y: sr.top - hr.top } : { x: 0, y: 0 };
+    const drawn = readOsmdLayout(e.osmd, offset);
+    e.layout = buildScoreLayout(e.score, e.tl, drawn.notes, drawn.measures);
+    e.last = undefined;
+    paint(e.transport?.currentTick() ?? 0, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const host = wrapRef.current;
+    if (!host) return;
+    let w = host.clientWidth;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(() => {
+      if (Math.abs(host.clientWidth - w) < 8) return;
+      w = host.clientWidth;
+      clearTimeout(timer);
+      timer = setTimeout(relayout, 150);
+    });
+    ro.observe(host);
+    return () => {
+      ro.disconnect();
+      clearTimeout(timer);
+    };
+  }, [relayout]);
+
+  /** Đặt vạch, viên bi và cuộn theo tick hiện tại. */
+  const paint = useCallback((tick: number, force = false) => {
+    const e = eng.current;
+    if (!e?.layout) return;
+    const ph = playheadAt(e.score, e.tl, e.layout, tick, e.last);
+    const o = optRef.current;
+    const cur = cursorRef.current;
+    if (cur) {
+      if (ph.cursor && o.cursor) {
+        cur.style.display = "block";
+        cur.style.transform = `translate3d(${ph.cursor.x}px, ${ph.cursor.top - 8}px, 0)`;
+        cur.style.height = `${ph.cursor.bottom - ph.cursor.top + 16}px`;
+      } else cur.style.display = "none";
+    }
+    const ball = ballRef.current;
+    if (ball) {
+      if (ph.ball && o.ball) {
+        ball.style.display = "block";
+        ball.style.transform = `translate3d(${ph.ball.x + 6}px, ${ph.ball.y - 17}px, 0)`;
+        ball.classList.toggle("resting", ph.ball.resting);
+        if (!o.calm && ph.ball.noteId !== e.last?.ball?.noteId && !ph.ball.resting) {
+          ball.classList.remove("hit");
+          void ball.offsetWidth;
+          ball.classList.add("hit");
+        }
+      } else ball.style.display = "none";
+    }
+    // Tự cuộn khi vạch gần mép dưới/trên vùng nhìn.
+    const wrap = wrapRef.current;
+    if (wrap && ph.cursor && (force || e.transport?.state === "playing")) {
+      const top = ph.cursor.top;
+      const bottom = ph.cursor.bottom;
+      const view = wrap.scrollTop;
+      const h = wrap.clientHeight;
+      if (top < view + 24 || bottom > view + h - 40) {
+        wrap.scrollTo({ top: Math.max(0, top - 60), behavior: o.calm ? "auto" : "smooth" });
+      }
+    }
+    if (ph.stepIndex >= 0 && ph.stepIndex !== e.last?.stepIndex) {
+      const st = e.tl.steps[ph.stepIndex];
+      setPosition({ measure: e.score.measures[st.measure]?.number ?? "", progress: tick / Math.max(1, e.tl.durationTicks) });
+    }
+    e.last = ph;
+  }, []);
+
+  // 2. Vòng vẽ theo khung hình: chỉ đọc đồng hồ, không điều khiển thời gian.
+  useEffect(() => {
+    let raf = 0;
+    const loopFn = () => {
+      const t = eng.current?.transport;
+      if (t?.state === "playing") paint(t.currentTick());
+      raf = requestAnimationFrame(loopFn);
+    };
+    raf = requestAnimationFrame(loopFn);
+    return () => cancelAnimationFrame(raf);
+  }, [paint]);
+
+  /** Tạo âm thanh ở lần bấm phát đầu tiên (trình duyệt yêu cầu thao tác người dùng). */
+  const ensureTransport = useCallback(async () => {
+    const e = eng.current;
+    if (!e) return null;
+    if (!e.ctx) {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      e.ctx = new Ctx({ latencyHint: "interactive" });
+      e.piano = new PianoSampler(e.ctx, "/audio/piano-salamander/");
+      await e.piano.preload(new Set(e.tl.notes.map((n) => n.midi)));
+    }
+    if (!e.transport) {
+      const tracks = [];
+      if (beatRef.current && lesson.hasBeat) tracks.push({ media: beatRef.current, lead: 0 });
+      if (vocalRef.current && lesson.hasVocal) tracks.push({ media: vocalRef.current, lead: 0 });
+      e.transport = new Transport(e.ctx, e.tl, {
+        instrument: e.piano,
+        beats: beatTicks(e.score, e.tl),
+        metronome: optRef.current.metronome,
+        tracks,
+        rate: bpm / lesson.tempo,
+        muted: () => !optRef.current.piano,
+        onEnded: () => setPlaying(false),
+      });
+    }
+    await e.ctx.resume();
+    return e.transport;
+  }, [bpm, lesson.hasBeat, lesson.hasVocal, lesson.tempo]);
+
+  const togglePlay = useCallback(async () => {
+    const t = await ensureTransport();
+    if (!t) return;
+    if (t.state === "playing") {
+      t.pause();
+      setPlaying(false);
+    } else {
+      t.play();
+      setPlaying(true);
+    }
+  }, [ensureTransport]);
+
+  const restart = useCallback(async () => {
+    const t = await ensureTransport();
+    if (!t) return;
+    const start = loop.a ?? 0;
+    if (t.state === "playing") t.play(start);
+    else {
+      t.seek(start);
+      paint(start, true);
+    }
+  }, [ensureTransport, loop.a, paint]);
+
+  // Phím cách: phát/dừng khi không gõ chữ.
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const el = ev.target as HTMLElement | null;
+      if (ev.code !== "Space" || el?.closest("input, textarea, select, [contenteditable=true]")) return;
+      ev.preventDefault();
+      void togglePlay();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [togglePlay]);
+
+  // Đồng bộ các tùy chọn vào engine.
+  useEffect(() => {
+    const t = eng.current?.transport;
+    t?.setMetronome(opt.metronome);
+    if (beatRef.current) beatRef.current.muted = !opt.beat;
+    if (vocalRef.current) vocalRef.current.muted = !opt.vocal;
+    const tick = t?.currentTick() ?? 0;
+    paint(tick, false);
+  }, [opt, paint]);
+
+  useEffect(() => {
+    eng.current?.transport?.setRate(bpm / lesson.tempo);
+  }, [bpm, lesson.tempo]);
+
+  useEffect(() => {
+    const t = eng.current?.transport;
+    if (!t) return;
+    t.setLoop(loop.a !== null && loop.b !== null && loop.b > loop.a ? { start: loop.a, end: loop.b } : null);
+  }, [loop]);
+
+  const onScoreClick = useCallback(async (ev: React.MouseEvent) => {
+    const e = eng.current;
+    const host = scoreRef.current;
+    if (!e?.layout || !host) return;
+    const r = host.getBoundingClientRect();
+    const tick = hitTest(e.tl, e.layout, ev.clientX - r.left, ev.clientY - r.top, e.transport?.currentTick() ?? 0);
+    if (tick === null) return;
+    const t = await ensureTransport();
+    t?.seek(tick);
+    paint(tick, false);
+  }, [ensureTransport, paint]);
+
+  /** A = đầu bước đang phát; B = cuối ô nhịp đang phát. */
+  const markLoop = (which: "a" | "b") => {
+    const e = eng.current;
+    if (!e) return;
+    const tick = e.transport?.currentTick() ?? 0;
+    const occ = e.tl.occurrences.find((o) => tick >= o.playTick && tick < o.playTick + o.durationTicks) ?? e.tl.occurrences.at(-1);
+    if (!occ) return;
+    setLoop((l) => (which === "a" ? { ...l, a: occ.playTick } : { ...l, b: occ.playTick + occ.durationTicks }));
+  };
+
+  const toggle = (k: keyof typeof opt) => setOpt((o) => ({ ...o, [k]: !o[k] }));
+  const loopOn = loop.a !== null && loop.b !== null && loop.b > loop.a;
+
+  return (
+    <div className="player">
+      <div className="player-bar" role="toolbar" aria-label="Điều khiển phát">
+        <button type="button" onClick={restart} title="Phát lại từ đầu" aria-label="Phát lại từ đầu">⏮</button>
+        <button type="button" className="primary" onClick={togglePlay} disabled={status.kind !== "ready"} aria-label={playing ? "Dừng" : "Phát"}>
+          {playing ? "⏸" : "▶"}
+        </button>
+        <label className="tempo">
+          <span>Tempo</span>
+          <input
+            type="range" min={lesson.tempoMin} max={lesson.tempoMax} value={bpm}
+            onChange={(ev) => setBpm(Number(ev.target.value))} aria-label="Tempo"
+          />
+          <input
+            type="number" min={lesson.tempoMin} max={lesson.tempoMax} value={bpm}
+            onChange={(ev) => setBpm(Math.max(lesson.tempoMin, Math.min(lesson.tempoMax, Number(ev.target.value) || lesson.tempo)))}
+            aria-label="Số tempo"
+          />
+        </label>
+        <div className="group">
+          <button type="button" className={loop.a !== null ? "on" : ""} onClick={() => markLoop("a")} title="Đặt điểm A">A</button>
+          <button type="button" className={loop.b !== null ? "on" : ""} onClick={() => markLoop("b")} title="Đặt điểm B">B</button>
+          {(loop.a !== null || loop.b !== null) && (
+            <button type="button" onClick={() => setLoop({ a: null, b: null })} title="Bỏ A-B">✕</button>
+          )}
+          {loopOn && <span className="badge">A-B</span>}
+        </div>
+        <div className="group toggles">
+          <Toggle on={opt.piano} onClick={() => toggle("piano")}>Piano</Toggle>
+          {lesson.hasBeat && <Toggle on={opt.beat} onClick={() => toggle("beat")}>Beat</Toggle>}
+          {lesson.hasVocal && <Toggle on={opt.vocal} onClick={() => toggle("vocal")}>Vocal</Toggle>}
+          <Toggle on={opt.metronome} onClick={() => toggle("metronome")}>Metronome</Toggle>
+          <Toggle on={opt.ball} onClick={() => toggle("ball")}>Viên bi</Toggle>
+          <Toggle on={opt.cursor} onClick={() => toggle("cursor")}>Vạch</Toggle>
+          <Toggle on={opt.calm} onClick={() => toggle("calm")}>Giảm chuyển động</Toggle>
+        </div>
+        <span className="pos" aria-live="off">Ô {position.measure || "–"}</span>
+        <div className="progress" aria-hidden="true"><span style={{ width: `${(position.progress * 100).toFixed(1)}%` }} /></div>
+      </div>
+
+      {status.kind === "error" && <p className="error">{status.message}</p>}
+      {status.kind === "loading" && <p className="muted">Đang tải bản nhạc…</p>}
+
+      <div className="score-wrap" ref={wrapRef}>
+        <div className="score" ref={scoreRef} onClick={onScoreClick} />
+        <div className="playhead" ref={cursorRef} aria-hidden="true" />
+        <div className={`glow-ball${opt.calm ? " calm" : ""}`} ref={ballRef} aria-hidden="true" />
+      </div>
+
+      {lesson.hasBeat && <audio ref={beatRef} src={mediaUrl(lesson.id, "beat")} preload="auto" />}
+      {lesson.hasVocal && <audio ref={vocalRef} src={mediaUrl(lesson.id, "vocal")} preload="auto" />}
+      <p className="muted small">Bấm vào bản nhạc để tua tới nốt đó. Phím cách: phát/dừng. Tempo gốc của bài: {lesson.tempo}. Âm piano: Salamander Grand Piano, CC BY 3.0.</p>
+    </div>
+  );
+}
+
+function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" className={on ? "on" : ""} aria-pressed={on} onClick={onClick}>
+      {children}
+    </button>
+  );
+}

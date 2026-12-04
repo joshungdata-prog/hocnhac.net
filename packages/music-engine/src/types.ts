@@ -53,6 +53,16 @@ export interface Part {
   staves: number;
 }
 
+/** Khóa nhạc của một khuông. */
+export interface Clef {
+  /** G, F, C, percussion, TAB… */
+  sign: string;
+  /** Dòng kẻ đặt khóa, tính từ dưới lên (1..5). */
+  line: number;
+  /** Dịch quãng tám (clef-octave-change), ví dụ -1 với khóa Sol 8vb. */
+  octaveChange: number;
+}
+
 export interface Note {
   /** Chỉ số ổn định trong bản viết, theo thứ tự đọc file. */
   id: number;
@@ -74,6 +84,22 @@ export interface Note {
   tieStop: boolean;
   /** Số ngón tay ghi trong XML, nếu có. */
   fingering: string | null;
+  /** Vị trí viết trên khuông: bậc C..B và quãng tám (dấu lặng lấy display-step nếu có). */
+  step: string | null;
+  octave: number | null;
+  /** Kiểu nốt viết: whole, half, quarter, eighth, 16th…; null nếu file không ghi. */
+  noteType: string | null;
+  dots: number;
+  /** Dấu hóa in trên bản nhạc (sharp, flat, natural…), null nếu không in. */
+  accidental: string | null;
+  /** Hướng đuôi nốt ghi trong file. */
+  stem: "up" | "down" | null;
+  /** Dấu nối đuôi cấp 1: begin / continue / end / forward hook / backward hook. */
+  beam: string | null;
+  /** Khóa nhạc của khuông tại nốt này. */
+  clef: Clef;
+  /** Hóa biểu (số dấu thăng dương, giáng âm) tại nốt này. */
+  keyFifths: number;
 }
 
 export interface TempoMark {

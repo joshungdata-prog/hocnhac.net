@@ -13,3 +13,4 @@ export { Transport, type CountInOptions, type TransportOptions, type MediaTrack,
 export { buildScoreLayout, playheadAt, hitTest, type ScoreLayout, type DrawnNote, type DrawnMeasure, type PlayheadState, type PlayheadOptions, type Ball } from "./render/score-map";
 export { filterHandXml, transposeXml, displayXml, LYRIC_COLOR, NOTE_NAME_COLOR, type HandMode } from "./xml-transform";
 export { detectPitch, freqToNote, midiToFreq, midiName, tapTempo, metronomeTick, tempoMarking, type NoteInfo, type MetronomeConfig, type MetronomeTick } from "./tools/tools";
+export { buildStaffModel, staffPosition, midiToStep, flagCount, typeFromTicks, keySignaturePositions, type StaffModel, type StaffTrack, type StaffEvent } from "./staff";

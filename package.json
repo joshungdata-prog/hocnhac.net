@@ -11,14 +11,15 @@
   },
   "scripts": {
     "dev": "npm run dev -w @hocnhac/web",
-    "build": "npm run build -w @hocnhac/web",
+    "build": "sh scripts/build-hostinger.sh",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "db:push": "npm run push -w @hocnhac/db",
     "migrate:dry": "npm run dry -w @hocnhac/migrate --",
     "migrate:apply": "npm run apply -w @hocnhac/migrate --",
     "build:hostinger": "sh scripts/build-hostinger.sh",
-    "start:hostinger": "node hostinger-app/server.js"
+    "start:hostinger": "node hostinger-app/server.js",
+    "build:web": "npm run build -w @hocnhac/web"
   },
   "devDependencies": {
     "typescript": "5.9.3",

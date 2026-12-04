@@ -47,10 +47,10 @@ export interface AccessData {
   enrollments: AccessEnrollment[];
 }
 
-/** Dữ liệu cũ chưa có trường duyệt được coi là đã duyệt (tnm_content_approval_status). */
+/** Dữ liệu cũ chưa có trường duyệt được coi là đã duyệt (tnm_content_approval_status). "deleted" = bài trong thùng rác (web mới). */
 export function isApproved(status: string | null | undefined): boolean {
   const s = String(status ?? "").trim().toLowerCase();
-  return !(s === "pending" || s === "rejected");
+  return !(s === "pending" || s === "rejected" || s === "deleted");
 }
 
 const freeReady = (l: AccessLesson) => l.accessType === "free" && isApproved(l.approvalStatus);

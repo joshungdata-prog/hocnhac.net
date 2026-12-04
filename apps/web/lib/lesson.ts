@@ -86,7 +86,8 @@ export async function loadAccessContext(lessonIds: string[], userId: string) {
 export async function loadLessonWithAccess(id: string, session: Session) {
   const db = getDb();
   const [row] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, id)).limit(1);
-  if (!row) return { status: "not_found" as const };
+  // Bài trong thùng rác: không ai mở được ở trình phát, kể cả Admin (xem/khôi phục ở trang soạn bài).
+  if (!row || row.approvalStatus === "deleted") return { status: "not_found" as const };
   // Đọc lại tài khoản từ DB: tài khoản bị khóa hay đổi vai trò thì phiên cũ không còn tác dụng.
   const ctx = await loadAccessContext([id], session.uid);
   const course = lessonAccessCourse(ctx.user, ctx.accessLesson(row), ctx.data);

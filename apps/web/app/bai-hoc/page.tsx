@@ -18,7 +18,7 @@ export default async function LessonList() {
     })
     .from(schema.lessons)
     .orderBy(asc(schema.lessons.title));
-  const scored = rows.filter((r) => (r.legacy as LegacyLesson).xml);
+  const scored = rows.filter((r) => (r.legacy as LegacyLesson).xml && r.approvalStatus !== "deleted");
   // Chỉ liệt kê bài người này được mở, theo đúng luật của bản cũ.
   const ctx = await loadAccessContext(scored.map((r) => r.id), session.uid);
   const withScore = scored.filter((r) => lessonAccessCourse(ctx.user, ctx.accessLesson(r), ctx.data));

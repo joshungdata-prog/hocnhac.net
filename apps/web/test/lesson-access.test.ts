@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lessonAccessCourse, toAccessEnrollment, type AccessCourse, type AccessData, type AccessEnrollment, type AccessLesson, type AccessUser } from "../lib/lesson-access";
+import { isApproved, lessonAccessCourse, toAccessEnrollment, type AccessCourse, type AccessData, type AccessEnrollment, type AccessLesson, type AccessUser } from "../lib/lesson-access";
 
 const admin: AccessUser = { id: "a", role: "admin", active: true };
 const t1: AccessUser = { id: "t1", role: "teacher", active: true };
@@ -59,5 +59,14 @@ describe("quyền vào bài (như lesson-access.php)", () => {
     const e = toAccessEnrollment({ userId: "s", courseId: "C", teacherId: "", shareType: null, openMode: null, openThroughOrder: null, legacy: { share_scope: "lessons", lesson_ids: [1, "L2"], lesson_overrides: { L3: 0, L4: true } } });
     expect(e).toMatchObject({ teacherId: null, shareScope: "lessons", lessonIds: ["1", "L2"], lessonOverrides: { L3: false, L4: true } });
     expect(toAccessEnrollment({ userId: "s", courseId: "C", teacherId: null, shareType: null, openMode: null, openThroughOrder: null, legacy: {} }).shareScope).toBe("all");
+  });
+});
+
+describe("trạng thái duyệt", () => {
+  it("bài trong thùng rác (deleted) coi như chưa duyệt; dữ liệu cũ không có trạng thái vẫn là đã duyệt", () => {
+    expect(isApproved("deleted")).toBe(false);
+    expect(isApproved("pending")).toBe(false);
+    expect(isApproved(null)).toBe(true);
+    expect(isApproved("approved")).toBe(true);
   });
 });

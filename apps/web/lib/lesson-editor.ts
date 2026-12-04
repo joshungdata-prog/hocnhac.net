@@ -83,6 +83,7 @@ export async function editableLessons(u: PermUser) {
       return {
         id: r.id, title: r.title, lessonCode: r.lessonCode, accessType: r.accessType ?? "private", approvalStatus: r.approvalStatus ?? "approved", updatedAt: r.updatedAt,
         courses: mine.map((l) => ({ id: l.courseId, name: name.get(l.courseId) ?? l.courseId, order: l.sortOrder })), hasScore: !!lg.xml,
+        deletedAt: r.approvalStatus === "deleted" ? String(lg.deleted_at ?? "") : null,
       };
     }),
   };
@@ -127,6 +128,8 @@ export async function lessonForEdit(u: PermUser, id: string) {
     accessType: row.accessType ?? "private",
     price: Number(row.price ?? 0),
     approvalStatus: row.approvalStatus ?? "approved",
+    deletedAt: row.approvalStatus === "deleted" ? String(lg.deleted_at ?? "") : null,
+    canDelete: isAdmin(u) || (!!mainLink && !!owned?.has(mainLink.courseId)),
     commercialStatus: String(lg.commercial_status ?? ""),
     guestPreview: !!row.guestPreview,
     previewStart: int(lg.preview_start_measure, 1, 1, 999),
@@ -214,6 +217,7 @@ export async function saveLesson(u: PermUser, input: LessonInput) {
   const db = getDb();
   const admin = isAdmin(u);
   const old = input.id ? await loadEditable(u, input.id) : null;
+  if (old?.row.approvalStatus === "deleted") throw new LibError(409, "Bài đang ở thùng rác. Hãy khôi phục trước khi sửa.");
   const oldLg: Legacy = old ? { ...(old.row.legacy as Legacy) } : {};
   const owned = admin ? null : await ownedCourseIds(u);
   const courseRows = await db.select({ id: schema.courses.id }).from(schema.courses);
@@ -344,4 +348,41 @@ export async function reviewLesson(u: PermUser, id: string, decision: "approved"
   await getDb().update(L).set({ approvalStatus: decision, legacy: lg, updatedAt: nowStr() }).where(eq(L.id, id));
   await audit(u.id, `lesson.${decision}`, "lesson", id, { approvalStatus: row.approvalStatus }, { approvalStatus: decision, note: lg.approval_note });
   return { ok: true };
+}
+
+/** Người được xóa/khôi phục: Admin 1, hoặc giáo viên sở hữu giáo trình chính của bài (teacher_delete_lesson). */
+async function loadDeletable(u: PermUser, id: string) {
+  const { row, links } = await loadEditable(u, id);
+  if (!isAdmin(u)) {
+    const owned = await ownedCourseIds(u);
+    const main = links.find((l) => l.isPrimary) ?? links[0];
+    if (!main || !owned.has(main.courseId)) throw new LibError(403, "Chỉ chủ giáo trình chính của bài mới được xóa bài.");
+  }
+  return row;
+}
+
+/** Xóa mềm: bài vào thùng rác (ẩn với học viên, không xóa file hay liên kết), khôi phục được. */
+export async function trashLesson(u: PermUser, id: string) {
+  const row = await loadDeletable(u, id);
+  if (row.approvalStatus === "deleted") return { ok: true };
+  const lg: Legacy = { ...(row.legacy as Legacy), deleted_at: isoNow(), deleted_by: u.id, deleted_prev_status: row.approvalStatus ?? "approved" };
+  await getDb().update(L).set({ approvalStatus: "deleted", legacy: lg, updatedAt: nowStr() }).where(eq(L.id, id));
+  await audit(u.id, "lesson.trash", "lesson", id, { approvalStatus: row.approvalStatus }, { approvalStatus: "deleted" });
+  return { ok: true };
+}
+
+export async function restoreLesson(u: PermUser, id: string) {
+  const row = await loadDeletable(u, id);
+  if (row.approvalStatus !== "deleted") return { ok: true, approvalStatus: row.approvalStatus };
+  const lg: Legacy = { ...(row.legacy as Legacy) };
+  const prev = String(lg.deleted_prev_status ?? "approved");
+  // Giáo viên khôi phục bài thì bài về chờ duyệt nếu trước đó chưa được duyệt.
+  const status = prev === "deleted" ? "pending" : prev;
+  delete lg.deleted_at;
+  delete lg.deleted_by;
+  delete lg.deleted_prev_status;
+  lg.approval_status = status;
+  await getDb().update(L).set({ approvalStatus: status, legacy: lg, updatedAt: nowStr() }).where(eq(L.id, id));
+  await audit(u.id, "lesson.restore", "lesson", id, { approvalStatus: "deleted" }, { approvalStatus: status });
+  return { ok: true, approvalStatus: status };
 }

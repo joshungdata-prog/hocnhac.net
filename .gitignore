@@ -14,3 +14,6 @@ migration-reports/
 !.env.example
 hostinger-app/
 apps/web/AGENTS.md
+
+# Route API tải lên của thư viện (không phải dữ liệu)
+!apps/web/app/api/thu-vien/uploads/

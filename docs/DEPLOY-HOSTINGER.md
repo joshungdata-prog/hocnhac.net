@@ -14,7 +14,7 @@ Bản PHP trên hocnhac.net giữ nguyên. Staging chạy ở subdomain riêng, 
   - Root directory: để trống (gốc repo)
   - Branch: `main` (sau khi merge PR #2) hoặc `feat/nen-tang-nextjs`
   - Package manager: **npm**
-  - Build command: `npm ci && npm run build:hostinger`
+  - Build command: `npm run build` (đã tạo sẵn hostinger-app/server.js)
   - Entry file: `hostinger-app/server.js`
 
 ## 3. Biến môi trường (hPanel → app → Environment variables)

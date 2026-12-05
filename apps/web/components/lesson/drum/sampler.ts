@@ -1,8 +1,12 @@
 /**
  * Bộ tiếng trống Standard (50 file OGG + MP3 dự phòng dựng từ TimGM6mb, GPL-2, xem public/audio/drum-standard/ATTRIBUTION.txt).
  * Dùng được như nhạc cụ của Transport: midi = số General MIDI của tiếng trống.
+ * Âm thanh như bản phối phòng thu: mỗi trống đứng đúng chỗ theo góc nhìn người ngồi đánh (hi-hat trái, tom sàn phải),
+ * nén song song cho tiếng chắc và "nổ", bão hoà nhẹ cho dày, và không gian hội trường (snare, tom vang nhiều;
+ * kick, hi-hat vang ít cho gọn). Ký hiệu trống trên khuông vẫn theo chuẩn MuseScore (music-engine GM_DRUM).
  */
 import { GM_DRUM, type DrumKey, type Instrument } from "@hocnhac/music-engine";
+import { makeSpace, softClip } from "../audio/space";
 
 export type KitStyle = "basic" | "ballad" | "rock" | "latin";
 export const KIT_STYLES: { key: KitStyle; label: string }[] = [
@@ -12,7 +16,15 @@ export const KIT_STYLES: { key: KitStyle; label: string }[] = [
   { key: "latin", label: "Latin" },
 ];
 const NAMES: DrumKey[] = ["kick", "kick2", "sidestick", "snare", "handclap", "snare2", "tomlowfloor", "hh", "tomhighfloor", "hhpedal", "floor", "hhopen", "tomlow", "tom2", "crash", "tom1", "ride", "china", "ridebell", "tambourine", "splash", "cowbell", "crash2", "vibraslap", "ride2"];
-const PAN: Partial<Record<DrumKey, number>> = { hh: -0.35, hhopen: -0.35, hhpedal: -0.35, crash: -0.28, crash2: 0.28, ride: 0.32, ride2: 0.32, tom1: -0.14, tom2: 0.14, floor: 0.28, tomlowfloor: 0.45 };
+const PAN: Partial<Record<DrumKey, number>> = {
+  hh: -0.45, hhopen: -0.45, hhpedal: -0.45, snare: -0.1, snare2: -0.1, sidestick: -0.1, crash: -0.5, crash2: 0.5, splash: -0.15, china: 0.6,
+  ride: 0.48, ride2: 0.48, ridebell: 0.48, tom1: -0.2, tom2: 0.18, tomlow: 0.18, tomhighfloor: 0.3, floor: 0.42, tomlowfloor: 0.6,
+};
+/** Lượng vang từng tiếng (0…1). */
+const WET: Partial<Record<DrumKey, number>> = {
+  kick: 0.12, kick2: 0.12, hh: 0.12, hhpedal: 0.1, hhopen: 0.25, snare: 0.6, snare2: 0.6, sidestick: 0.4, handclap: 0.6,
+  tom1: 0.55, tom2: 0.55, tomlow: 0.55, tomhighfloor: 0.55, floor: 0.55, tomlowfloor: 0.55, crash: 0.35, crash2: 0.35, china: 0.35, splash: 0.35, ride: 0.2, ride2: 0.2,
+};
 // Màu tiếng theo phong cách (như bản cũ): [lowshelf dB, peaking dB], độ cao, độ lớn.
 const EQ: Record<KitStyle, [number, number]> = { basic: [0, 0], ballad: [2, -2], rock: [5, 3], latin: [-2, 3] };
 const TUNE: Record<KitStyle, number> = { basic: 1, ballad: 0.965, rock: 1.045, latin: 1.025 };
@@ -27,6 +39,8 @@ export class DrumSampler implements Instrument {
   readonly bus: GainNode;
   private low: BiquadFilterNode;
   private peak: BiquadFilterNode;
+  private wetBus: GainNode;
+  private space: GainNode;
   style: KitStyle = "basic";
   /** Báo cho phần hình khi một tiếng được hẹn (để mặt trống sáng đúng lúc vang). */
   onScheduled?: (name: DrumKey, when: number) => void;
@@ -42,7 +56,39 @@ export class DrumSampler implements Instrument {
     this.peak.Q.value = 0.7;
     this.bus.connect(this.low);
     this.low.connect(this.peak);
-    this.peak.connect(destination);
+    // Đường chính: bão hoà nhẹ rồi nén dính (glue).
+    const drive = ctx.createWaveShaper();
+    drive.curve = softClip(1.3);
+    const glue = ctx.createDynamicsCompressor();
+    glue.threshold.value = -12;
+    glue.ratio.value = 2.2;
+    glue.attack.value = 0.02;
+    glue.release.value = 0.18;
+    this.peak.connect(drive);
+    drive.connect(glue);
+    glue.connect(destination);
+    // Nén song song: một bản nén mạnh trộn thêm cho tiếng trống chắc, đầy và "nổ" mà không mất độ bật.
+    const crush = ctx.createDynamicsCompressor();
+    crush.threshold.value = -34;
+    crush.ratio.value = 10;
+    crush.attack.value = 0.004;
+    crush.release.value = 0.12;
+    const crushGain = ctx.createGain();
+    crushGain.gain.value = 0.45;
+    this.peak.connect(crush);
+    crush.connect(crushGain);
+    crushGain.connect(destination);
+    // Không gian hội trường: mỗi tiếng gửi một lượng riêng vào wetBus (theo cùng âm lượng với bus).
+    this.wetBus = ctx.createGain();
+    const hall = makeSpace(ctx, destination, { seconds: 2.4, predelay: 0.018, dark: 0.5, lowCut: 160 });
+    this.space = hall.input;
+    this.wetBus.connect(this.space);
+    this.setSpace(0.6);
+  }
+
+  /** Độ không gian (vang) 0…1. */
+  setSpace(v: number) {
+    this.space.gain.setTargetAtTime(Math.max(0, Math.min(1, v)) * 0.9, this.ctx.currentTime, 0.03);
   }
 
   load(): Promise<number> {
@@ -73,6 +119,7 @@ export class DrumSampler implements Instrument {
   }
   setVolume(v: number) {
     this.bus.gain.setTargetAtTime(Math.max(0, v), this.ctx.currentTime, 0.02);
+    this.wetBus.gain.setTargetAtTime(Math.max(0, v), this.ctx.currentTime, 0.02);
   }
 
   /** Gõ một tiếng (velocity MIDI 1…127) ngay hoặc tại `when`. */
@@ -100,6 +147,10 @@ export class DrumSampler implements Instrument {
       out = p;
     }
     out.connect(this.bus);
+    const send = ctx.createGain();
+    send.gain.value = WET[name] ?? 0.3;
+    out.connect(send);
+    send.connect(this.wetBus);
     const start = Math.max(ctx.currentTime, when ?? ctx.currentTime);
     // Hi-hat đóng chặn tiếng hi-hat mở đang vang.
     if ((name === "hh" || name === "hhpedal") && this.openHat) this.openHat.gain.setTargetAtTime(0.0001, start, 0.012);
@@ -111,6 +162,7 @@ export class DrumSampler implements Instrument {
       try {
         src.disconnect();
         out.disconnect();
+        send.disconnect();
       } catch {
         /* đã ngắt */
       }

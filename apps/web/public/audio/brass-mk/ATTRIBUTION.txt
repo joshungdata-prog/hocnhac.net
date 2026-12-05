@@ -1,0 +1,6 @@
+Tiếng kèn bộ "Musyng Kite" (trumpet, trombone, tuba, french_horn, alto_sax, tenor_sax, clarinet, flute),
+bản MIDI.js MP3 do gleitz/midi-js-soundfonts chuyển đổi (MIT, (C) 2012 Benjamin Gleitzman):
+https://github.com/gleitz/midi-js-soundfonts  ·  https://gleitz.github.io/midi-js-soundfonts/MusyngKite/
+Soundfont gốc: Musyng Kite. Giấy phép: Creative Commons Attribution-ShareAlike 3.0  https://creativecommons.org/licenses/by-sa/3.0/
+Mỗi file <midi>.mp3 là một nốt trong bank gốc, tách ra nguyên vẹn (không chỉnh sửa âm thanh), chỉ giữ tầm âm thường dùng.
+Dùng làm một trong ba "hãng kèn" khi mô phỏng dàn kèn đông người trong module Học Kèn.

@@ -113,6 +113,8 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
   const [beatOk, setBeatOk] = useState(!!config.beat);
   const [muted, setMuted] = useState<Set<number>>(new Set());
   const [partVol, setPartVol] = useState<number[]>([]);
+  /** Số người thổi từng bè (độ dày tiếng); mặc định theo giáo viên đặt trong Soạn bài. */
+  const [players, setPlayers] = useState<number[]>([]);
   const [vol, setVol] = useState({ metro: 0.8, beat: 0.8 });
   const [showMixer, setShowMixer] = useState(false);
   const [loop, setLoop] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
@@ -132,6 +134,8 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
   const [flowers, setFlowers] = useState(0);
   // Alto E♭ đọc bè Trumpet B♭: phím học viên bấm trên hình, gợi ý, phím sai khi kiểm tra.
   const [alto, setAlto] = useState(false);
+  /** Đang học một bè mà vẫn xem tổng phổ trên timeline. */
+  const [showAll, setShowAll] = useState(false);
   const altoRef = useRef(false);
   const [pressed, setPressed] = useState<Set<SaxKey>>(new Set());
   const [hint, setHint] = useState(true);
@@ -177,6 +181,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
         setBpm(start);
         setParts(info);
         setPartVol(info.map(() => 0.85));
+        setPlayers(info.map((p) => Math.max(1, Math.min(12, Number(p.config.players) || 1))));
         setTitle(sc.title || (demo ? "Bài mẫu kèn" : "Học kèn"));
         if (demo && !config.xml) setNote("Bài này chưa gắn tổng phổ riêng, đang dùng bài mẫu hai bè Trumpet và Trombone.");
         else if (!demo) setNote("");
@@ -203,6 +208,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
       e.ctx = new Ctx({ latencyHint: "interactive" });
       e.sampler = new BrassSampler(e.ctx, e.parts.map((p) => p.preset));
       partVol.forEach((v, i) => e.sampler!.setPartVolume(i, v));
+      players.forEach((n, i) => e.sampler!.setPlayers(i, n));
       e.metroBus = e.ctx.createGain();
       e.metroBus.gain.value = vol.metro;
       e.metroBus.connect(e.ctx.destination);
@@ -213,7 +219,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
     }
     await e.ctx.resume();
     return e;
-  }, [partVol, vol.metro]);
+  }, [partVol, players, vol.metro]);
 
   const countPlan = useCallback(() => {
     const e = eng.current;
@@ -253,9 +259,10 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
   useEffect(() => {
     const e = eng.current;
     partVol.forEach((v, i) => e?.sampler?.setPartVolume(i, v));
+    players.forEach((n, i) => e?.sampler?.setPlayers(i, n));
     if (e?.metroBus && e.ctx) e.metroBus.gain.setTargetAtTime(vol.metro, e.ctx.currentTime, 0.02);
     if (beatRef.current) beatRef.current.volume = vol.beat;
-  }, [vol, partVol]);
+  }, [vol, partVol, players]);
   useEffect(() => {
     if (beatRef.current) beatRef.current.muted = !beatOn;
   }, [beatOn]);
@@ -630,7 +637,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
   const source = useCallback((): TimelineSource | null => {
     const e = eng.current;
     if (!e) return null;
-    const show = new Set(parts.filter((p) => p.visible && (selected < 0 || p.index === selected)).map((p) => p.index));
+    const show = new Set(parts.filter((p) => p.visible && (selected < 0 || showAll || p.index === selected)).map((p) => p.index));
     const key = [...show].join(",");
     if (viewCache.current?.key !== key) {
       viewCache.current = {
@@ -641,7 +648,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
     }
     const v = viewCache.current;
     return { score: v.score, tl: v.tl, tick: () => e.transport?.currentTick() ?? 0 };
-  }, [parts, selected]);
+  }, [parts, selected, showAll]);
 
   const fullscreen = () => {
     const el = rootRef.current;
@@ -768,6 +775,12 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
               <span>{p.name}</span>
               <input type="range" min={0} max={1} step={0.05} value={partVol[p.index] ?? 0.85} onChange={(ev) => setPartVol((v) => v.map((x, i) => (i === p.index ? Number(ev.target.value) : x)))} />
               <b>{Math.round((partVol[p.index] ?? 0.85) * 100)}%</b>
+              {p.pitched && (
+                <select className="br-players" value={players[p.index] ?? 1} aria-label={`Số người thổi bè ${p.name}`} title="Số người thổi (độ dày tiếng)"
+                  onChange={(ev) => setPlayers((v) => v.map((x, i) => (i === p.index ? Number(ev.target.value) : x)))}>
+                  {[1, 2, 3, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n === 1 ? "👤 1" : `👥 ${n}`}</option>)}
+                </select>
+              )}
             </label>
           ))}
           <label><span>Metronome</span><input type="range" min={0} max={1} step={0.05} value={vol.metro} onChange={(ev) => setVol((v) => ({ ...v, metro: Number(ev.target.value) }))} /><b>{Math.round(vol.metro * 100)}%</b></label>
@@ -849,7 +862,10 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
         <span>Ô {bar}/{bars || 1}</span>
         <span className="dr-feedback">{feedback}</span>
       </div>
-      {ready && <div className="dr-score"><TimelineView source={source} pxPerSecond={140} calm={calm} onSeek={(t) => void onSeek(t)} kind="staff" /></div>}
+      {ready && <div className="dr-score"><TimelineView source={source} pxPerSecond={140} calm={calm} onSeek={(t) => void onSeek(t)} kind="staff"
+        extra={selected >= 0 && parts.filter((p) => p.visible).length > 1 ? (
+          <button type="button" className={`tl-full${showAll ? " on" : ""}`} aria-pressed={showAll} onClick={() => setShowAll((v) => !v)} title="Xem cả tổng phổ trong khi học bè này">🎼 Tổng phổ</button>
+        ) : null} /></div>}
       {ready && info && (
         <details className="br-intro">
           <summary>Cách thổi {info.profile.name}</summary>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { secondsToTick, tickToSeconds, type Score, type Timeline } from "@hocnhac/music-engine";
 import { paintStaffTimeline, staffBand, staffGutter, staffTrackCount } from "./staffTimeline";
 
@@ -24,19 +24,37 @@ export interface TimelineSource {
  * - "staff": mỗi khuông một dải, nốt nhạc thật trên khuông nhạc, nốt đang vang sáng lên;
  * - "roll": piano roll, cao độ theo trục dọc, bàn phím bên trái sáng phím đang vang.
  * Chỉ đọc đồng hồ phát, không điều khiển thời gian.
+ * Thu phóng: "Phóng to/Thu nhỏ" đổi cỡ cả khuông lẫn nốt; "Giãn/Nén" đổi khoảng cách thời gian giữa các nốt.
+ * Ctrl + cuộn chuột (hoặc chụm hai ngón trên bàn di chuột) cũng thu phóng. Mức thu phóng nhớ theo trình duyệt.
  */
 export default function TimelineView({
-  source, pxPerSecond, calm, onSeek, kind = "staff",
+  source, pxPerSecond, calm, onSeek, kind = "staff", extra,
 }: {
   source: () => TimelineSource | null;
   pxPerSecond: number;
   calm: boolean;
   onSeek: (tick: number) => void;
   kind?: TimelineKind;
+  /** Nút thêm trên thanh thu phóng (ví dụ "Tổng phổ"). */
+  extra?: ReactNode;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const opts = useRef({ pxPerSecond, calm, kind });
-  opts.current = { pxPerSecond, calm, kind };
+  const [zoom, setZoom] = useState(1);
+  const [stretch, setStretch] = useState(1);
+  const loaded = useRef(false);
+  useEffect(() => {
+    setZoom(readPref("tl-zoom", 1));
+    setStretch(readPref("tl-stretch", 1));
+    loaded.current = true;
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    writePref("tl-zoom", zoom);
+    writePref("tl-stretch", stretch);
+  }, [zoom, stretch]);
+  const pps = pxPerSecond * stretch;
+  const opts = useRef({ pxPerSecond: pps, calm, kind, zoom });
+  opts.current = { pxPerSecond: pps, calm, kind, zoom };
 
   useEffect(() => {
     let raf = 0;
@@ -46,19 +64,22 @@ export default function TimelineView({
       const src = source();
       if (!cv || !src) return;
       // Khuông nhạc: cao theo số khuông (mỗi dải một chiều cao cố định), nhiều khuông thì trang cuộn dọc.
-      const want = opts.current.kind === "staff" ? `${staffTrackCount(src.score, src.tl) * staffBand(cv.clientWidth)}px` : "";
+      // Thu phóng z: vẽ trên khung logic rộng w/z rồi phóng z lần, nên khuông và nốt cùng to/nhỏ.
+      const z = opts.current.zoom;
+      const want = opts.current.kind === "staff" ? `${Math.round(staffTrackCount(src.score, src.tl) * staffBand(cv.clientWidth / z) * z)}px` : "";
       if (cv.style.height !== want) cv.style.height = want;
       const dpr = window.devicePixelRatio || 1;
-      const w = cv.clientWidth;
-      const h = cv.clientHeight;
-      if (!w || !h) return;
-      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
-        cv.width = Math.round(w * dpr);
-        cv.height = Math.round(h * dpr);
+      const cw = cv.clientWidth;
+      const ch = cv.clientHeight;
+      if (!cw || !ch) return;
+      if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
+        cv.width = Math.round(cw * dpr);
+        cv.height = Math.round(ch * dpr);
       }
       const g = cv.getContext("2d");
       if (!g) return;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = cw / z, h = ch / z;
+      g.setTransform(dpr * z, 0, 0, dpr * z, 0, 0);
       if (opts.current.kind === "staff") paintStaffTimeline(g, w, h, src, opts.current.pxPerSecond, opts.current.calm, geometry(w, "staff").x0);
       else paintTimeline(g, w, h, src, opts.current.pxPerSecond, opts.current.calm);
     };
@@ -71,15 +92,64 @@ export default function TimelineView({
     const cv = canvasRef.current;
     if (!src || !cv) return;
     const r = cv.getBoundingClientRect();
-    const x = ev.clientX - r.left;
-    const { x0, left } = geometry(r.width, opts.current.kind);
+    const z = opts.current.zoom;
+    const x = (ev.clientX - r.left) / z;
+    const { x0, left } = geometry(r.width / z, opts.current.kind);
     if (x < left) return;
     const now = tickToSeconds(src.tl, src.tick(), 1);
     const sec = now + (x - x0) / opts.current.pxPerSecond;
     onSeek(Math.max(0, Math.min(src.tl.durationTicks, secondsToTick(src.tl, sec, 1))));
   };
 
-  return <canvas className="timeline" ref={canvasRef} onClick={onClick} aria-label={kind === "staff" ? "Timeline khuông nhạc: các nốt chạy về vạch phát và sáng lên khi vang" : "Timeline: các nốt chạy về vạch phát"} />;
+  // Ctrl + cuộn / chụm hai ngón: thu phóng (không cuộn trang).
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setZoom((v) => clampZoom(v * Math.exp(-e.deltaY * 0.004)));
+    };
+    cv.addEventListener("wheel", onWheel, { passive: false });
+    return () => cv.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const step = (set: (f: (v: number) => number) => void, k: number) => set((v) => clampZoom(Math.round(v * k * 100) / 100));
+  return (
+    <div className="tl-wrap">
+      <div className="tl-zoom" role="toolbar" aria-label="Thu phóng timeline">
+        {extra}
+        <span className="tl-zg">
+          <button type="button" onClick={() => step(setZoom, 1 / 1.2)} disabled={zoom <= ZMIN} aria-label="Thu nhỏ" title="Thu nhỏ">−</button>
+          <button type="button" className="tl-zv" onClick={() => setZoom(1)} title="Về cỡ chuẩn">{Math.round(zoom * 100)}%</button>
+          <button type="button" onClick={() => step(setZoom, 1.2)} disabled={zoom >= ZMAX} aria-label="Phóng to" title="Phóng to">+</button>
+        </span>
+        <span className="tl-zg">
+          <button type="button" onClick={() => step(setStretch, 1 / 1.25)} disabled={stretch <= ZMIN} aria-label="Nén nốt lại gần nhau" title="Nén (thấy nhiều ô nhịp hơn)">⇥⇤</button>
+          <button type="button" onClick={() => step(setStretch, 1.25)} disabled={stretch >= ZMAX} aria-label="Giãn nốt ra" title="Giãn (nốt thưa hơn)">⇤⇥</button>
+        </span>
+      </div>
+      <canvas className="timeline" ref={canvasRef} onClick={onClick} aria-label={kind === "staff" ? "Timeline khuông nhạc: các nốt chạy về vạch phát và sáng lên khi vang" : "Timeline: các nốt chạy về vạch phát"} />
+    </div>
+  );
+}
+
+const ZMIN = 0.5, ZMAX = 2.5;
+const clampZoom = (v: number) => Math.max(ZMIN, Math.min(ZMAX, v));
+function readPref(k: string, d: number) {
+  try {
+    const v = Number(window.localStorage.getItem(k));
+    return v ? clampZoom(v) : d;
+  } catch {
+    return d;
+  }
+}
+function writePref(k: string, v: number) {
+  try {
+    window.localStorage.setItem(k, String(v));
+  } catch {
+    /* trình duyệt chặn lưu: bỏ qua */
+  }
 }
 
 function geometry(w: number, kind: TimelineKind = "roll") {

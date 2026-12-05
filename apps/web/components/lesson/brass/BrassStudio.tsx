@@ -17,7 +17,7 @@ import AltoSax, { saxKeyText } from "./AltoSax";
 import StudioControls, { StudioButton, StudioCheck } from "../StudioControls";
 import Icon from "../Icon";
 import { VoiceReader } from "./reader";
-import { BrassSampler } from "./sampler";
+import { BrassSampler, ensemblePlayers } from "./sampler";
 
 export interface BrassConfig {
   xml?: string;
@@ -115,7 +115,9 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
   const [partVol, setPartVol] = useState<number[]>([]);
   /** Số người thổi từng bè (độ dày tiếng); mặc định theo giáo viên đặt trong Soạn bài. */
   const [players, setPlayers] = useState<number[]>([]);
-  const [vol, setVol] = useState({ metro: 0.8, beat: 0.8 });
+  const [vol, setVol] = useState({ metro: 0.8, beat: 0.8, space: 0.6 });
+  /** Thanh gạt chung độ dày dàn kèn (0 = mỗi bè một người, 10 = dàn đông nhất); null = theo giáo viên đặt. */
+  const [ensemble, setEnsemble] = useState<number | null>(null);
   const [showMixer, setShowMixer] = useState(false);
   const [loop, setLoop] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   const [bar, setBar] = useState(1);
@@ -209,6 +211,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
       e.sampler = new BrassSampler(e.ctx, e.parts.map((p) => p.preset));
       partVol.forEach((v, i) => e.sampler!.setPartVolume(i, v));
       players.forEach((n, i) => e.sampler!.setPlayers(i, n));
+      e.sampler.setSpace(vol.space);
       e.metroBus = e.ctx.createGain();
       e.metroBus.gain.value = vol.metro;
       e.metroBus.connect(e.ctx.destination);
@@ -260,6 +263,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
     const e = eng.current;
     partVol.forEach((v, i) => e?.sampler?.setPartVolume(i, v));
     players.forEach((n, i) => e?.sampler?.setPlayers(i, n));
+    e?.sampler?.setSpace(vol.space);
     if (e?.metroBus && e.ctx) e.metroBus.gain.setTargetAtTime(vol.metro, e.ctx.currentTime, 0.02);
     if (beatRef.current) beatRef.current.volume = vol.beat;
   }, [vol, partVol, players]);
@@ -764,6 +768,24 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
       />
       {showMixer && (
         <div className="dr-mixer br-mixer">
+          <div className="br-master">
+          <div className="br-master-row">
+            <span>🎺 Độ dày dàn kèn</span>
+            <input type="range" min={0} max={10} step={1} value={ensemble ?? Math.round(Math.max(0, ...players.map((n) => n - 1)) / 1.1)}
+              aria-label="Độ dày dàn kèn: tăng số người thổi mọi bè cho tương xứng"
+              onChange={(ev) => {
+                const lv = Number(ev.target.value);
+                setEnsemble(lv);
+                setPlayers(parts.map((p) => ensemblePlayers(p.preset, lv)));
+              }} />
+            <b>{ensemble === 0 ? "Solo" : `${players.reduce((a, n, i) => a + (parts[i]?.pitched ? n : 0), 0)} người`}</b>
+          </div>
+          <div className="br-master-row">
+            <span>🏛️ Không gian</span>
+            <input type="range" min={0} max={1} step={0.05} value={vol.space} aria-label="Không gian (vang hội trường)" onChange={(ev) => setVol((v) => ({ ...v, space: Number(ev.target.value) }))} />
+            <b>{Math.round(vol.space * 100)}%</b>
+          </div>
+          </div>
           {parts.map((p) => (
             <label key={p.id}>
               <input type="checkbox" checked={!muted.has(p.index)} aria-label={`Bật bè ${p.name}`} onChange={(ev) => setMuted((m) => {
@@ -778,7 +800,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
               {p.pitched && (
                 <select className="br-players" value={players[p.index] ?? 1} aria-label={`Số người thổi bè ${p.name}`} title="Số người thổi (độ dày tiếng)"
                   onChange={(ev) => setPlayers((v) => v.map((x, i) => (i === p.index ? Number(ev.target.value) : x)))}>
-                  {[1, 2, 3, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n === 1 ? "👤 1" : `👥 ${n}`}</option>)}
+                  {Array.from({ length: 12 }, (_, k) => k + 1).map((n) => <option key={n} value={n}>{n === 1 ? "👤 1" : `👥 ${n}`}</option>)}
                 </select>
               )}
             </label>

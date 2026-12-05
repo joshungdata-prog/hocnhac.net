@@ -525,10 +525,16 @@ a.ed-ghost { display: inline-block; text-decoration: none; font-size: 14px; }
 .br-parts button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .br-mixer { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .br-mixer label { display: grid; grid-template-columns: auto minmax(80px, 1fr) minmax(80px, 1fr) 42px auto; align-items: center; }
+.br-master { grid-column: 1 / -1; display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.br-master-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-weight: 600; }
+.br-master-row span { flex: 0 0 160px; }
+.br-master-row input[type=range] { flex: 1 1 180px; max-width: 420px; margin: 0; padding: 0; accent-color: #ff8c1a; }
+.br-master-row b { white-space: nowrap; }
 .br-players { width: auto; margin: 0; padding: 2px 4px; font-size: 12px; border-radius: 8px; }
 .br-mixer label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-mixer label:has(> span:first-child) { grid-template-columns: minmax(90px, 1fr) minmax(90px, 1fr) 42px; padding-left: 26px; }
 .br-mixer input[type=checkbox] { width: 18px; height: 18px; }
+@media (max-width: 560px) { .br-mixer { grid-template-columns: 1fr; } .br-mixer label { grid-template-columns: auto minmax(0, 1fr) minmax(64px, 1fr) 38px auto; gap: 6px; } }
 .br-stage { margin-bottom: 8px; }
 .br-inst { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; padding: 10px 10px 12px; border-radius: 14px; background: transparent center / cover no-repeat; min-width: 0; overflow: hidden; }
 .br-inst > * { position: relative; }

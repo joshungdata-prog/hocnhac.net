@@ -54,7 +54,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
   const [showNames, setShowNames] = useState(false);
   const [color, setColor] = useState<KitColor>("red");
   const [style, setStyle] = useState<KitStyle>("basic");
-  const [vol, setVol] = useState({ drum: 0.85, metro: 0.85, beat: 0.8 });
+  const [vol, setVol] = useState({ drum: 0.85, metro: 0.85, beat: 0.8, space: 0.6 });
   const [showMixer, setShowMixer] = useState(false);
   const [loop, setLoop] = useState<{ a: number | null; b: number | null }>({ a: null, b: null });
   const [bar, setBar] = useState(1);
@@ -124,6 +124,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
       e.sampler = new DrumSampler(e.ctx);
       e.sampler.setStyle(style);
       e.sampler.setVolume(vol.drum);
+      e.sampler.setSpace(vol.space);
       e.sampler.onScheduled = (name, when) => visual.current.push({ name, when });
       e.metroBus = e.ctx.createGain();
       e.metroBus.gain.value = vol.metro;
@@ -133,7 +134,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
     }
     await e.ctx.resume();
     return e;
-  }, [style, vol.drum, vol.metro]);
+  }, [style, vol.drum, vol.metro, vol.space]);
 
   const countPlan = useCallback(() => {
     const e = eng.current;
@@ -174,6 +175,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
   useEffect(() => {
     const e = eng.current;
     e?.sampler?.setVolume(vol.drum);
+    e?.sampler?.setSpace(vol.space);
     if (e?.metroBus && e.ctx) e.metroBus.gain.setTargetAtTime(vol.metro, e.ctx.currentTime, 0.02);
     if (beatRef.current) beatRef.current.volume = vol.beat;
   }, [vol]);
@@ -435,7 +437,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
       />
       {showMixer && (
         <div className="dr-mixer">
-          {([["drum", "Tiếng trống"], ["metro", "Metronome"], ...(beatOk ? [["beat", "Nhạc beat"]] : [])] as [keyof typeof vol, string][]).map(([k, label]) => (
+          {([["drum", "Tiếng trống"], ["space", "Không gian"], ["metro", "Metronome"], ...(beatOk ? [["beat", "Nhạc beat"]] : [])] as [keyof typeof vol, string][]).map(([k, label]) => (
             <label key={k}>{label} <input type="range" min={0} max={1} step={0.05} value={vol[k]} onChange={(e) => setVol((v) => ({ ...v, [k]: Number(e.target.value) }))} /> <b>{Math.round(vol[k] * 100)}%</b></label>
           ))}
         </div>

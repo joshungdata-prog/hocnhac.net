@@ -8,10 +8,11 @@ import type { StageTheme } from "@/lib/stage-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   beatTicks, BrassGate, brassFingering, brassParts, brassPitch, brassSteps, buildTimeline, CountVoice, demoBrassXml, drumHits, drumTimeline,
-  extractMxl, isZip, parseMusicXml, PPQ, readNoteOf, Transport, WOODWIND_KEYS, type BrassPartConfig, type ReadNote, type BrassPartInfo, type BrassStep, type Note, type Score, type Timeline,
+  altoKeys, altoReadsTrumpet, extractMxl, isZip, parseMusicXml, PPQ, readNoteOf, sameKeys, Transport, trumpetSounding, WOODWIND_KEYS, type AltoReading, type SaxKey, type BrassPartConfig, type ReadNote, type BrassPartInfo, type BrassStep, type Note, type Score, type Timeline,
 } from "@hocnhac/music-engine";
 import TimelineView, { type TimelineSource } from "@/components/player/TimelineView";
 import BrassInstrument, { fingeringText } from "./BrassInstrument";
+import AltoSax, { saxKeyText } from "./AltoSax";
 import StudioControls, { StudioButton, StudioCheck } from "../StudioControls";
 import Icon from "../Icon";
 import { VoiceReader } from "./reader";
@@ -70,6 +71,12 @@ function writtenLabel(n: Note | undefined): string {
 }
 const soundLabel = (midi: number) => `${NAMES_FLAT[(midi + 120) % 12]}${Math.floor(midi / 12) - 1}`;
 
+/** Alto E♭ đọc bè Trumpet B♭: thế bấm Alto của nốt viết Trumpet (+7), giáo viên có thể cho dời quãng tám khi vượt tầm. */
+const altoOf = (p: BrassPartInfo | undefined, s: BrassStep): AltoReading => altoReadsTrumpet(s.written, !!p?.config.alto_octave);
+/** Cao độ phát và chấm micro khi Alto đọc bè Trumpet: âm vang Trumpet (nốt viết − 2), cộng quãng tám đã dời nếu được cho phép. */
+const altoPitch = (p: BrassPartInfo | undefined, s: BrassStep) => trumpetSounding(s.written) + 12 * altoOf(p, s).octave;
+const isSax = (p: BrassPartInfo) => (p.profile.prefix ?? "").includes("saxophone");
+
 /** Bước luyện tại hoặc ngay trước tick (−1 nếu chưa tới nốt đầu). */
 function stepAt(steps: BrassStep[], tick: number): number {
   let lo = 0, hi = steps.length - 1, ans = -1;
@@ -122,6 +129,12 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
   const [tuner, setTuner] = useState<{ cents: number | null; hz: number | null; state: "idle" | "listen" | "good" | "bad" | "release" }>({ cents: null, hz: null, state: "idle" });
   const [score, setScore] = useState({ ok: 0, wrong: 0 });
   const [flowers, setFlowers] = useState(0);
+  // Alto E♭ đọc bè Trumpet B♭: phím học viên bấm trên hình, gợi ý, phím sai khi kiểm tra.
+  const [alto, setAlto] = useState(false);
+  const altoRef = useRef(false);
+  const [pressed, setPressed] = useState<Set<SaxKey>>(new Set());
+  const [hint, setHint] = useState(true);
+  const [wrongKeys, setWrongKeys] = useState<{ extra: Set<SaxKey>; missing: Set<SaxKey> } | null>(null);
   const opt = useRef({ muted, metro, practice });
   opt.current = { muted, metro, practice };
 
@@ -286,13 +299,38 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
       gate.current.setTarget(null);
       return;
     }
-    gate.current.setTarget(steps[i].midi, reset);
+    gate.current.setTarget(altoRef.current ? altoPitch(e.parts[focus], steps[i]) : steps[i].midi, reset);
     e.transport?.seek(steps[i].playTick);
     setCur(i);
+    setPressed(new Set());
+    setWrongKeys(null);
   }, [focus]);
 
   const targetRef = useRef(target);
   targetRef.current = target;
+
+  /** Qua nốt kế (đúng cao độ hoặc đúng thế bấm; ok=false khi bỏ qua nốt). Trả false khi đã hết bài. */
+  const advance = useCallback((ok: boolean) => {
+    const e = eng.current;
+    if (!e) return false;
+    if (ok) {
+      setScore((s) => ({ ...s, ok: s.ok + 1 }));
+      setFlowers((f) => f + 1);
+    }
+    const steps = e.steps[focus] ?? [];
+    const next = targetRef.current + 1;
+    const end = loopEnd.current;
+    if (next >= steps.length || (end !== null && steps[next].playTick >= end)) {
+      setFeedback("🎉 Hoàn thành bài luyện! Bấm Luyện kèn lần nữa để luyện lại.");
+      gate.current.setTarget(null);
+      setTarget(-1);
+      stopMic();
+      setPractice(false);
+      return false;
+    }
+    goTarget(next);
+    return true;
+  }, [focus, goTarget, stopMic]);
 
   const listen = useCallback(() => {
     const m = mic.current;
@@ -309,21 +347,8 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
         const r = gate.current.sample(p?.hz ?? null, now);
         if (r.pass) {
           ignoreUntil = now + 0.12;
-          setScore((s) => ({ ...s, ok: s.ok + 1 }));
-          setFlowers((f) => f + 1);
           setTuner({ cents: r.cents, hz: p?.hz ?? null, state: "good" });
-          const steps = e.steps[focus] ?? [];
-          const next = targetRef.current + 1;
-          const end = loopEnd.current;
-          if (next >= steps.length || (end !== null && steps[next].playTick >= end)) {
-            setFeedback("🎉 Hoàn thành bài luyện! Bấm Luyện kèn lần nữa để luyện lại.");
-            gate.current.setTarget(null);
-            setTarget(-1);
-            stopMic();
-            setPractice(false);
-            return;
-          }
-          goTarget(next);
+          if (!advance(true)) return;
         } else if (p && r.cents !== null && Math.abs(r.cents) > 10 && !r.awaitRelease && now - lastBad > 0.65 && r.inTune === false) {
           lastBad = now;
           ignoreUntil = now + 0.14;
@@ -336,7 +361,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
       m.timer = setTimeout(loopFn, 40);
     };
     loopFn();
-  }, [focus, goTarget, stopMic]);
+  }, [focus, stopMic, advance]);
 
   const loopEnd = useRef<number | null>(null);
   loopEnd.current = loop.b;
@@ -361,12 +386,20 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
     if (selected < 0) setSelected(part);
     e.pause();
     setPlaying(false);
+    const keysOnly = (why: string) => {
+      setFeedback(`${why} Vẫn luyện được bằng cách bấm phím trên hình Alto.`);
+      return altoRef.current;
+    };
+    let micOk = true;
     if (!navigator.mediaDevices?.getUserMedia) {
-      setFeedback("Trình duyệt chưa hỗ trợ micro. Hãy mở trang bằng HTTPS trên Chrome hoặc Safari mới.");
-      return;
+      if (!keysOnly("Trình duyệt chưa hỗ trợ micro.")) {
+        setFeedback("Trình duyệt chưa hỗ trợ micro. Hãy mở trang bằng HTTPS trên Chrome hoặc Safari mới.");
+        return;
+      }
+      micOk = false;
     }
-    setFeedback("Đang mở micro…");
-    try {
+    if (micOk) setFeedback("Đang mở micro…");
+    if (micOk) try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, video: false });
       const source = ee.ctx.createMediaStreamSource(stream);
       const analyser = ee.ctx.createAnalyser();
@@ -380,13 +413,14 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
       mic.current = { stream, source, analyser, sink, timer: null };
     } catch (err) {
       const name = (err as { name?: string })?.name;
-      setFeedback(
+      micOk = false;
+      if (!keysOnly("Chưa mở được micro.")) setFeedback(
         name === "NotAllowedError" ? "Chưa được cấp quyền micro. Cho phép Micro trong cài đặt trình duyệt rồi bấm Luyện kèn lại."
           : name === "NotFoundError" ? "Không tìm thấy micro trên thiết bị."
             : name === "NotReadableError" ? "Micro đang bận. Đóng ứng dụng khác đang dùng micro rồi thử lại."
               : "Chưa mở được micro. Kiểm tra quyền Micro rồi thử lại.",
       );
-      return;
+      if (!altoRef.current) return;
     }
     const steps = ee.steps[part];
     const from = loop.a ?? e.currentTick();
@@ -394,10 +428,21 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
     if (i < 0 || e.currentTick() >= ee.tl.durationTicks - 1) i = 0;
     setScore({ ok: 0, wrong: 0 });
     setPractice(true);
-    setFeedback("🎺 Thổi nốt đang sáng. Đúng cao độ (±10 cent) và giữ hơi ổn định thì qua nốt kế.");
+    if (micOk) setFeedback(altoRef.current
+      ? "🎷 Bấm thế Alto trên hình hoặc thổi nốt đang sáng vào micro. Đúng thế bấm hoặc đúng cao độ thì qua nốt kế."
+      : "🎺 Thổi nốt đang sáng. Đúng cao độ (±10 cent) và giữ hơi ổn định thì qua nốt kế.");
     goTarget(i, true);
-    listen();
+    if (micOk) listen();
   }, [practice, stopMic, ensureTransport, selected, focus, loop.a, goTarget, listen]);
+
+  // Alto: bấm đủ và đúng thế bấm thì tự qua nốt.
+  const autoKeys = useRef<() => void>(() => undefined);
+  useEffect(() => { autoKeys.current(); }, [pressed]);
+
+  // Bật/tắt chế độ Alto khi đang luyện: đặt lại cao độ chấm micro của nốt đang chờ.
+  useEffect(() => {
+    if (opt.current.practice && targetRef.current >= 0) goTarget(targetRef.current);
+  }, [alto, goTarget]);
 
   // Đổi bè khi đang luyện: dừng luyện.
   useEffect(() => {
@@ -534,7 +579,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
     const steps = e.steps[focus];
     const i = practice ? target : cur;
     const s = steps[Math.max(0, i)];
-    if (s) e.sampler.preview(focus, s.midi);
+    if (s) e.sampler.preview(focus, altoRef.current ? altoPitch(e.parts[focus], s) : s.midi);
   }, [ensureAudio, focus, practice, target, cur]);
 
   // Khung hình: ô nhịp, nốt hiện tại của bè đang học (để chỉ thế bấm).
@@ -620,8 +665,46 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
   };
   const fing = fingOf(step);
   const value = fing.value;
+  const canAlto = info?.profile.id === "trumpet_bb";
+  const altoOn = alto && canAlto;
+  altoRef.current = altoOn;
+  const altoNow = altoOn && step ? altoOf(info!, step) : null;
+  const altoNext = altoOn && nextStep ? altoOf(info!, nextStep) : null;
+  const altoOut = altoOn && e ? steps.filter((s) => altoOf(info!, s).outOfRange) : [];
+  const altoOutBars = [...new Set(altoOut.map((s) => occAt(s.playTick) + 1))];
+  const altoName = (r: AltoReading) => soundLabel(r.written);
+  const saxText = (s: BrassStep | undefined) => (info && s ? saxKeyText(altoKeys(fingOf(s).midi)) : "—");
   const bars = e?.tl.occurrences.length ?? 0;
   const centsShown = tuner.cents === null ? null : clamp(tuner.cents, -50, 50);
+
+  const altoKeysNow = altoNow?.keys ?? null;
+  autoKeys.current = () => {
+    if (practice && altoKeysNow && pressed.size > 0 && sameKeys([...pressed], altoKeysNow)) {
+      setFeedback("✓ Đúng thế bấm Alto.");
+      advance(true);
+    }
+  };
+  const toggleKey = (k: SaxKey) => {
+    setWrongKeys(null);
+    setPressed((prev) => {
+      const n = new Set(prev);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
+  };
+  /** Kiểm tra thế bấm học viên bấm trên hình Alto với thế bấm đã quy đổi (cả khi thế bấm là mở hết phím). */
+  const checkKeys = () => {
+    if (!altoKeysNow) return;
+    if (sameKeys([...pressed], altoKeysNow)) {
+      setFeedback("✓ Đúng thế bấm Alto.");
+      advance(true);
+      return;
+    }
+    setScore((x) => ({ ...x, wrong: x.wrong + 1 }));
+    setWrongKeys({ extra: new Set([...pressed].filter((k) => !altoKeysNow.includes(k))), missing: new Set(altoKeysNow.filter((k) => !pressed.has(k))) });
+    setFeedback("Chưa đúng thế bấm: phím đỏ là bấm thừa, vòng đỏ là phím còn thiếu.");
+  };
 
   return (
     <div className="brass-studio" ref={rootRef}>
@@ -660,14 +743,15 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
         metronome={{ on: metro, set: setMetro }}
         countIn={{ on: countIn, set: setCountIn, label: "Đếm vào 2 ô" }}
         beat={beatOk ? { on: beatOn, set: setBeatOn } : null}
-        options={selected >= 0 ? (
+        options={selected >= 0 ? (<>
           <StudioCheck label="Tắt bè của tôi (tự thổi)" on={muted.has(selected)} set={(v) => setMuted((m) => {
             const n = new Set(m);
             if (v) n.add(selected);
             else n.delete(selected);
             return n;
           })} />
-        ) : null}
+          {canAlto && <StudioCheck label="🎷 Thổi bằng Alto E♭" on={alto} set={setAlto} />}
+        </>) : null}
         mixer={{ open: showMixer, toggle: () => setShowMixer((v) => !v) }}
       />
       {showMixer && (
@@ -693,24 +777,52 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
       {ready && selected >= 0 && info && (
         <div className="br-stage">
           <div className={`br-inst stage-${stage}`}>
-            <BrassInstrument profile={info.profile} value={resting ? "" : value} midi={resting ? null : fing.midi} label={info.profile.name} />
-            <small className="br-inst-name">{info.profile.name}{info.transpose ? ` · bè chuyển giọng ${info.transpose > 0 ? "+" : ""}${info.transpose} nửa cung` : ""}</small>
+            {altoOn ? (
+              <AltoSax lit={resting ? null : altoKeysNow} pressed={practice ? pressed : undefined} hint={hint} wrong={wrongKeys}
+                onToggle={practice && altoKeysNow ? toggleKey : undefined} label="Saxophone Alto E♭ đọc bè Trumpet B♭" dim={!!altoNow && !altoKeysNow && !resting} />
+            ) : (
+              <BrassInstrument profile={info.profile} value={resting ? "" : value} midi={resting ? null : fing.midi} label={info.profile.name} />
+            )}
+            <small className="br-inst-name">{altoOn ? "Saxophone Alto E♭ · đọc bè Trumpet B♭ (thế bấm = nốt viết Trumpet + 7 nửa cung)"
+              : `${info.profile.name}${info.transpose ? ` · bè chuyển giọng ${info.transpose > 0 ? "+" : ""}${info.transpose} nửa cung` : ""}`}</small>
             <div className="br-hud" aria-live="polite">
               <div className="br-hud-note">
                 <small>NỐT</small>
                 <b>{step && !resting ? writtenLabel(e?.byId.get(step.noteId)) : "—"}</b>
-                {step && !resting && info.transpose !== 0 && <span className="muted small">Âm thực {soundLabel(step.midi)}</span>}
+                {step && !resting && altoNow && <span className="muted small">Alto {altoName(altoNow)} · âm vang {soundLabel(altoPitch(info, step))}</span>}
+                {step && !resting && !altoNow && info.transpose !== 0 && <span className="muted small">Âm thực {soundLabel(step.midi)}</span>}
               </div>
               <div className="br-hud-fing">
-                <small>THẾ BẤM</small>
-                <b>{info.profile ? fingeringText(info.profile, value, resting || !step) : "—"}</b>
+                <small>{altoOn ? "THẾ BẤM ALTO" : "THẾ BẤM"}</small>
+                <b>{resting || !step ? "Nghỉ" : altoNow ? (altoKeysNow ? saxKeyText(altoKeysNow) : "Vượt tầm Alto") : isSax(info) ? saxText(step) : fingeringText(info.profile, value, false)}</b>
               </div>
               <div className="br-hud-next">
                 <small>TIẾP</small>
-                <span>{nextStep ? `${writtenLabel(e?.byId.get(nextStep.noteId))} · ${fingeringText(info.profile, fingOf(nextStep).value, false)}` : "—"}</span>
+                <span>{nextStep ? `${writtenLabel(e?.byId.get(nextStep.noteId))} · ${altoNext ? (altoNext.keys ? saxKeyText(altoNext.keys) : "Vượt tầm Alto") : isSax(info) ? saxText(nextStep) : fingeringText(info.profile, fingOf(nextStep).value, false)}` : "—"}</span>
               </div>
               <button type="button" className="br-hud-hear" onClick={hearTarget} disabled={!step} aria-label="Nghe nốt này" title="Nghe nốt này"><Icon name="speaker" size={16} /></button>
             </div>
+            {altoNow && altoNow.outOfRange && !resting && (
+              <p className={`br-alto-warn${altoNow.octave ? " ok" : ""}`} role="status">
+                {altoNow.octave
+                  ? `Nốt này quy ra Alto là ${soundLabel(altoNow.written - 12 * altoNow.octave)}, vượt tầm Alto. Giáo viên cho chơi ${altoNow.octave > 0 ? "cao" : "thấp"} hơn một quãng tám: ${altoName(altoNow)}.`
+                  : `⚠ Nốt này quy ra Alto là ${altoName(altoNow)}, vượt tầm Alto (Si♭3 – Fa♯6). Giáo viên quyết định có cho chơi khác quãng tám không.`}
+              </p>
+            )}
+            {altoOn && !practice && altoOutBars.length > 0 && (
+              <p className="br-alto-warn">Bè này có {altoOut.length} nốt vượt tầm Alto, ở ô {altoOutBars.slice(0, 12).join(", ")}{altoOutBars.length > 12 ? "…" : ""}.{info.config.alto_octave ? " Giáo viên đã cho chơi khác quãng tám." : ""}</p>
+            )}
+            {altoOn && practice && (
+              <div className="br-alto-act">
+                {altoKeysNow ? (<>
+                  <button type="button" className="primary" onClick={checkKeys}>Kiểm tra thế bấm</button>
+                  <button type="button" onClick={() => { setPressed(new Set()); setWrongKeys(null); }} disabled={!pressed.size}>Bỏ bấm hết</button>
+                </>) : (
+                  <button type="button" className="primary" onClick={() => { setFeedback("Đã bỏ qua nốt vượt tầm Alto."); advance(false); }}>Bỏ qua nốt này</button>
+                )}
+                <StudioCheck label="Gợi ý phím" on={hint} set={setHint} />
+              </div>
+            )}
             {info.config.fingering_note && <span className="br-inst-tip muted small">{info.config.fingering_note}</span>}
           </div>
         </div>

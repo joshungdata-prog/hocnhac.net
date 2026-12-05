@@ -94,6 +94,8 @@ export interface BrassPartConfig {
   fingering_basis?: "" | "written" | "sounding";
   fingerings?: Record<string, string>;
   fingering_note?: string;
+  /** Alto E♭ đọc bè này (Trumpet B♭): cho dời quãng tám khi nốt vượt tầm Alto. */
+  alto_octave?: boolean;
 }
 
 export interface BrassPartInfo {

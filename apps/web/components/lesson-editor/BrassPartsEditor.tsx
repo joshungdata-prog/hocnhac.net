@@ -7,7 +7,7 @@ import { useState } from "react";
 import { BRASS_PRESETS, BRASS_PROFILES, brassParts, extractMxl, isZip, parseMusicXml, type BrassPartInfo } from "@hocnhac/music-engine";
 import type { BrassEdit, BrassPartEdit } from "@/lib/lesson-modules";
 
-const EMPTY: BrassPartEdit = { visible: true, preset: "", instrument: "", fingering_basis: "", fingering_note: "", fingerings: {} };
+const EMPTY: BrassPartEdit = { visible: true, preset: "", instrument: "", fingering_basis: "", fingering_note: "", fingerings: {}, alto_octave: false };
 const NOTE = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const midiName = (m: number) => `${NOTE[m % 12]}${Math.floor(m / 12) - 1}`;
 
@@ -92,6 +92,9 @@ export default function BrassPartsEditor({ value, onChange, xmlUrl, disabled }: 
                 <label>Ghi chú thế bấm</label>
                 <input value={p.fingering_note} maxLength={200} disabled={disabled} onChange={(e) => setPart(id, { fingering_note: e.target.value })} placeholder="Ví dụ: Si giáng cao dùng van 1" />
               </div>
+              {(p.instrument === "trumpet_bb" || (!p.instrument && info?.profile.id === "trumpet_bb")) && (
+                <label className="ed-check ed-wide"><input type="checkbox" checked={!!p.alto_octave} disabled={disabled} onChange={(e) => setPart(id, { alto_octave: e.target.checked })} /> Alto E♭ đọc bè này: cho chơi khác quãng tám khi nốt vượt tầm Alto</label>
+              )}
               <div className="ed-field ed-wide">
                 <label>Bảng thế bấm riêng (mỗi dòng: số MIDI = thế bấm)</label>
                 <textarea rows={3} disabled={disabled} value={maps[id] ?? mapText(p.fingerings)} placeholder={"60=0\n62=13"}

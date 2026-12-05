@@ -26,3 +26,4 @@ export {
   drumPattern, bassPattern, detectOnset, encodeWav, SECTIONS, KIND_IV, SHARP_NAMES, FLAT_NAMES,
   type BandScore, type BandPart, type BandMeasure, type BandNote, type Bar, type Section, type SectionType, type BandConfig, type BandEvents, type BandStyle, type CompMode, type Chord, type PartKind,
 } from "./band";
+export * from "./sax";

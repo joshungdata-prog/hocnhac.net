@@ -207,6 +207,8 @@ export interface BrassPartEdit {
   fingering_basis: "" | "written" | "sounding";
   fingering_note: string;
   fingerings: Record<string, string>;
+  /** Alto E♭ đọc bè này (Trumpet B♭): cho chơi khác quãng tám khi nốt vượt tầm Alto. */
+  alto_octave: boolean;
 }
 export interface BrassEdit {
   intro: string;
@@ -248,6 +250,7 @@ export function cleanBrassEdit(v: unknown): BrassEdit {
       fingering_basis: basis === "written" || basis === "sounding" ? basis : "",
       fingering_note: clip(p.fingering_note, 200),
       fingerings,
+      alto_octave: p.alto_octave === true,
     };
   }
   return { intro: clip(o.intro, 2000), parts };
@@ -270,6 +273,8 @@ export function setBrassEdit(modules: ModuleRow[], edit: BrassEdit): ModuleRow[]
       }
       if (Object.keys(p.fingerings).length) out.fingerings = p.fingerings;
       else delete out.fingerings;
+      if (p.alto_octave) out.alto_octave = true;
+      else delete out.alto_octave;
       parts[id] = out;
     }
     // Bè có trong cấu hình cũ mà không gửi lên (ví dụ đổi tổng phổ): giữ nguyên.

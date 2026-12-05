@@ -4,7 +4,8 @@
  * van bấm (trumpet, tuba, baritone, helicon) nhấn xuống và sáng tím, cần kéo trombone trượt tới vị trí,
  * kèn gỗ hiện hình thế bấm theo nốt viết kèm sáu phím chính đóng/mở.
  */
-import { slideFraction, WOODWIND_KEYS, type BrassProfile } from "@hocnhac/music-engine";
+import { altoKeys, slideFraction, WOODWIND_KEYS, type BrassProfile } from "@hocnhac/music-engine";
+import AltoSax from "./AltoSax";
 
 interface Props {
   profile: BrassProfile;
@@ -318,6 +319,17 @@ function Woodwind({ profile, midi }: { profile: BrassProfile; midi: number | nul
   );
 }
 
+/** Saxophone: hình vẽ có từng phím, phím trong thế bấm sáng cam (thế bấm theo nốt viết, chung cho các loại sax). */
+function SaxArt({ profile, midi }: { profile: BrassProfile; midi: number | null }) {
+  const keys = altoKeys(midi);
+  return (
+    <div className="bi-saxrow">
+      <AltoSax lit={keys} label={profile.name} dim={midi !== null && !keys} />
+      {midi !== null && !keys && <small className="bi-out">Ngoài tầm {profile.name}</small>}
+    </div>
+  );
+}
+
 export default function BrassInstrument({ profile, value, midi, label }: Props) {
   const valves = new Set(value.replace(/[^1-9]/g, "").split(""));
   return (
@@ -326,7 +338,9 @@ export default function BrassInstrument({ profile, value, midi, label }: Props) 
       {profile.kind === "tall" && (/helicon|sousa/.test(profile.id) ? <Sousaphone valves={valves} name={profile.name} />
         : <UprightBrass valves={valves} name={profile.name} small={profile.id.startsWith("baritone")} />)}
       {profile.kind === "slide" && <Trombone position={value} />}
-      {profile.kind === "chart" && <Woodwind profile={profile} midi={midi} />}
+      {profile.kind === "chart" && (profile.prefix ?? "").includes("saxophone")
+        ? <SaxArt profile={profile} midi={midi} />
+        : profile.kind === "chart" && <Woodwind profile={profile} midi={midi} />}
       {profile.kind === "custom" && <div className="bi-custom">{value || "—"}</div>}
     </div>
   );

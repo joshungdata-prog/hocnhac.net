@@ -457,6 +457,7 @@ a.ed-ghost { display: inline-block; text-decoration: none; font-size: 14px; }
 .dk-flash { opacity: 0; transform-box: view-box; mix-blend-mode: screen; }
 .dk-next { fill: none; stroke: #ffc533; stroke-width: 0; opacity: 0; transition: opacity .12s; filter: drop-shadow(0 0 8px #ffc533); }
 .dk-next.on { stroke-width: 5; opacity: 1; }
+.dk-spark { opacity: 0; transform-box: view-box; filter: drop-shadow(0 0 6px rgba(255,170,40,.9)); }
 .dk-hands { filter: drop-shadow(0 6px 8px rgba(0,0,0,.45)); }
 .dk-label text { font: 700 22px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: rgba(10,12,16,.85); stroke-width: 5px; }
 .dk-label .dk-key { font: 800 20px ui-monospace, monospace; fill: #ffd36a; }

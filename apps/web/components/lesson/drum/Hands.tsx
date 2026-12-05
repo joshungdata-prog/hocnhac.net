@@ -27,10 +27,10 @@ const SPRITE = [
 const S = 1.05; // tỉ lệ ảnh tay trong khung bộ trống
 const L = 327 * S; // từ chỗ nắm tới đầu dùi
 const SPLIT = 590; // bên trái dùng tay trái, bên phải dùng tay phải
-const REST: St[] = [{ tx: 420, ty: 300, len: 0.8 }, { tx: 760, ty: 305, len: 0.8 }];
+const REST: St[] = [{ tx: 470, ty: 300, len: 0.8 }, { tx: 712, ty: 305, len: 0.8 }];
 
 /** Góc nghiêng dùi (độ, dương = đầu dùi lệch phải) theo vị trí đầu dùi: tay trái nghiêng vào trong, tay phải ngược lại. */
-const leanOf = (h: number, tx: number) => (h ? Math.max(-44, Math.min(8, -22 + (tx - 690) / 10)) : Math.max(-8, Math.min(44, 22 + (tx - 470) / 10)));
+const leanOf = (h: number, tx: number) => (h ? Math.max(-38, Math.min(10, -15 + (tx - 690) / 11)) : Math.max(-10, Math.min(38, 15 + (tx - 470) / 11)));
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const EASE = { in: (k: number) => k * k * (1.4 - 0.4 * k), out: (k: number) => 1 - (1 - k) ** 3 };
@@ -51,10 +51,10 @@ const Hands = forwardRef<HandsHandle, object>(function Hands(_, ref) {
     // Chỗ nắm dùi cách đầu dùi một đoạn bằng phần dùi nhìn thấy.
     const gx = s.tx - Math.sin(a) * L * s.len, gy = s.ty + Math.cos(a) * L * s.len;
     // Nhấc dùi thì cổ tay ngửa nhẹ ra ngoài.
-    const wrist = (1 - s.len) * (h ? 16 : -16);
+    const wrist = (1 - s.len) * (h ? 14 : -14);
     g.current[h]?.setAttribute(
       "transform",
-      `translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${(lean + wrist).toFixed(2)}) scale(${S} ${(S * (0.35 + 0.65 * s.len)).toFixed(3)}) rotate(${-sp.base}) translate(${-sp.gx} ${-sp.gy})`,
+      `translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${(lean + wrist).toFixed(2)}) scale(${(S * 0.9).toFixed(3)} ${(S * (0.35 + 0.65 * s.len)).toFixed(3)}) rotate(${-sp.base}) translate(${-sp.gx} ${-sp.gy})`,
     );
   };
 

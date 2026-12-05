@@ -29,14 +29,16 @@ const L = 250; // từ chỗ nắm tới đầu dùi
 const S = L / 321; // tỉ lệ ảnh tay
 const SPLIT = 590; // bên trái dùng tay trái, bên phải dùng tay phải
 const REST: St[] = [{ tx: 486, ty: 330, len: 0.8 }, { tx: 694, ty: 334, len: 0.8 }];
-/** Người chơi ngồi cố định giữa bộ trống: vai trái, vai phải (ngoài khung, phía dưới). */
-const SHOULDER = [{ x: 450, y: 960 }, { x: 730, y: 960 }];
+/** Người chơi ngồi cố định ngay giữa trống bass (kick), thân ở phía dưới ngoài khung. */
+const SEAT = { x: 580, y: 900 };
 
-/** Góc nghiêng dùi (độ, dương = đầu dùi lệch phải): theo hướng từ vai tới điểm gõ, cộng độ chụm vào giữa của thế matched grip. */
+/**
+ * Góc nghiêng dùi (độ, dương = đầu dùi lệch phải): theo hướng từ chỗ ngồi tới điểm gõ, nên gõ càng xa về bên trái
+ * thì đầu dùi càng chĩa sang trái, bên phải cũng vậy; cộng chút chụm vào giữa của thế cầm dùi.
+ */
 const leanOf = (h: number, tx: number, ty: number) => {
-  const sh = SHOULDER[h];
-  const deg = (Math.atan2(tx - sh.x, sh.y - ty) * 180) / Math.PI + (h ? -16 : 16);
-  return Math.max(-48, Math.min(48, deg));
+  const deg = (Math.atan2(tx - SEAT.x, SEAT.y - ty) * 180) / Math.PI * 1.1 + (h ? -5 : 5);
+  return Math.max(-50, Math.min(50, deg));
 };
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;

@@ -12,7 +12,7 @@ import DrumStudio from "@/components/lesson/drum/DrumStudio";
 import BrassStudio, { type BrassConfig } from "@/components/lesson/brass/BrassStudio";
 import BandStudio from "@/components/lesson/band/BandStudio";
 import { lessonOffsets } from "@/lib/audio-offsets";
-import { getStageTheme } from "@/lib/stage-theme";
+import { getStageSettings } from "@/lib/stage-theme";
 
 /** Module đã chạy trên web mới. Module lớn còn lại hiện thẻ "đang chuyển". */
 const READY = new Set(["video", "lesson", "note", "whiteboard", "solfege", "drum", "brass", "band"]);
@@ -51,7 +51,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
   const local = (p?: string) => !!p && !/^(library:|[a-z][a-z0-9+.-]*:|\/\/)/i.test(String(p).trim());
   const has = (role: string, p?: string) => objs.has(role) || local(p);
   const offsets = await lessonOffsets(id).catch(() => null);
-  const stage = await getStageTheme();
+  const stage = await getStageSettings();
   Object.assign(lesson, { hasXml: has("score", lg.xml), hasBeat: has("beat", lg.backing), hasVocal: has("vocal", lg.sample), offsets: offsets ?? undefined });
 
   const media = (kind: string) => `/api/bai-hoc/${encodeURIComponent(id)}/media/${kind}`;
@@ -111,7 +111,7 @@ export default async function LessonPage({ params }: { params: Promise<{ id: str
           {m.key === "whiteboard" && <Whiteboard />}
           {m.key === "solfege" && <SolfegeTrainer config={solfegeConfig} />}
           {m.key === "drum" && <DrumStudio config={drumConfig} lessonTempo={lesson.tempo} />}
-          {m.key === "brass" && <BrassStudio config={brassConfig} lessonTempo={lesson.tempo} stage={stage} />}
+          {m.key === "brass" && <BrassStudio config={brassConfig} lessonTempo={lesson.tempo} stage={stage.theme} stageFx={stage.fx} />}
           {m.key === "band" && (
             <BandStudio lessonId={id} title={lesson.title} tempo={Number(lg.tempo) || 0} offsets={offsets}
               xmlUrl={lesson.hasXml ? media("xml") : null}

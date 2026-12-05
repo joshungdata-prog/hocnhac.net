@@ -106,14 +106,15 @@ const BellRight = ({ id, x0, x1, y, r0, r1 }: { id: string; x0: number; x1: numb
 /** Một van piston: ống van, thân piston, nút bấm; nhấn xuống khi thế bấm có van này. */
 const Valve = ({ id, n, x, top, h, down, w = 20 }: { id: string; n: number; x: number; top: number; h: number; down: boolean; w?: number }) => (
   <g className={`bi-valve${down ? " down" : ""}`} data-valve={n}>
+    {/* Cần piston vẽ trước thân van: bấm xuống thì cần tụt vào trong nắp, chỉ còn núm bấm sát nắp van. */}
+    <g className="bi-piston">
+      <rect x={x - 2.2} y={top - 22} width={4.4} height={24} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.6} />
+      <rect x={x - w * 0.42} y={top - 28} width={w * 0.84} height={6} rx={2.5} className="bi-cap" style={{ fill: down ? undefined : `url(#${id}-cyl)` }} />
+    </g>
     <rect x={x - w / 2} y={top} width={w} height={h} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.9} />
     <rect x={x - w / 2 - 2} y={top - 6} width={w + 4} height={9} rx={2} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.8} />
     <rect x={x - w / 2 - 1.5} y={top + h * 0.42} width={w + 3} height={4} rx={1} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.6} />
     <rect x={x - w / 2 - 2} y={top + h - 3} width={w + 4} height={8} rx={2} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.8} />
-    <g className="bi-piston">
-      <rect x={x - 2.2} y={top - 22} width={4.4} height={17} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.6} />
-      <rect x={x - w * 0.42} y={top - 28} width={w * 0.84} height={6} rx={2.5} className="bi-cap" style={{ fill: down ? undefined : `url(#${id}-cyl)` }} />
-    </g>
     <text x={x} y={top - 35} textAnchor="middle" className="bi-num">{n}</text>
   </g>
 );

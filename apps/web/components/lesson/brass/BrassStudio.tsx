@@ -4,7 +4,8 @@
  * chọn bè để học (phân phổ), hình nhạc cụ chỉ thế bấm theo nốt đang phát, mixer từng bè, beat nền, đếm vào,
  * lặp A–B, và chế độ Luyện kèn: thổi từng nốt vào micro, đúng cao độ ±10 cent thì qua nốt.
  */
-import type { StageTheme } from "@/lib/stage-themes";
+import type { StageFx, StageTheme } from "@/lib/stage-themes";
+import StageFxLayer from "../StageFx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   beatTicks, BrassGate, brassFingering, brassParts, brassPitch, brassSteps, buildTimeline, CountVoice, demoBrassXml, drumHits, drumTimeline,
@@ -90,7 +91,7 @@ function stepAt(steps: BrassStep[], tick: number): number {
   return ans;
 }
 
-export default function BrassStudio({ config, lessonTempo, stage = "none" }: { config: BrassConfig; lessonTempo?: number; stage?: StageTheme }) {
+export default function BrassStudio({ config, lessonTempo, stage = "none", stageFx = [] }: { config: BrassConfig; lessonTempo?: number; stage?: StageTheme; stageFx?: StageFx[] }) {
   const eng = useRef<Engine | null>(null);
   const mic = useRef<Mic | null>(null);
   const gate = useRef(new BrassGate(10, 0.18));
@@ -777,6 +778,7 @@ export default function BrassStudio({ config, lessonTempo, stage = "none" }: { c
       {ready && selected >= 0 && info && (
         <div className="br-stage">
           <div className={`br-inst stage-${stage}`}>
+            {stage !== "none" && <StageFxLayer fx={stageFx} />}
             {altoOn ? (
               <AltoSax lit={resting ? null : altoKeysNow} pressed={practice ? pressed : undefined} hint={hint} wrong={wrongKeys}
                 onToggle={practice && altoKeysNow ? toggleKey : undefined} label="Saxophone Alto E♭ đọc bè Trumpet B♭" dim={!!altoNow && !altoKeysNow && !resting} />

@@ -5,6 +5,7 @@
  * - "Tự tạo backing": Intro, Verse, Chorus… với trống, bass, hợp âm tự sinh; đổi tempo và tông thoải mái.
  * Giáo viên căn beat/vocal bằng sóng âm và lưu độ lệch cho bài; xuất backing thành file WAV.
  */
+import StudioControls from "../StudioControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   blankBandScore, buildBars, chordLabel, CountVoice, countInPlan, defaultProgression, detectOnset, encodeWav, extractMxl, flatPreferred, FLAT_NAMES, generateBand,
@@ -33,7 +34,7 @@ const STYLES: [BandStyle, string][] = [["pop", "Pop (nhịp 4)"], ["ballad", "Ba
 const COMPS: [CompMode, string][] = [["auto", "Tự động theo phong cách"], ["pad", "Pad (nền kéo dài)"], ["strum", "Rải / quạt"], ["arp", "Arpeggio"], ["off", "Tắt"]];
 const BUS_LABEL: Record<BusKey, string> = { drums: "🥁 Trống", bass: "🎸 Bass", comp: "🎹 Hợp âm (đệm)", parts: "🎼 Bè tổng phổ", beat: "🎶 Beat (file)", vocal: "🎤 Vocal (file)", voice: "🗣 Giọng đếm", click: "⏱ Metronome" };
 const MIX_DEF: Record<BusKey, number> = { drums: 0.8, bass: 0.85, comp: 0.5, parts: 0.7, beat: 0.9, vocal: 0.9, voice: 1, click: 0.5 };
-const TABS = [["mix", "🎚 Mixer"], ["arr", "🧩 Cấu trúc"], ["style", "🥁 Phong cách"], ["align", "📐 Căn Beat/Vocal"], ["parts", "🎺 Bè"], ["out", "⬇ Xuất"]] as const;
+const TABS = [["mix", "🎚 Âm lượng"], ["arr", "🧩 Cấu trúc"], ["style", "🥁 Phong cách"], ["align", "📐 Căn Beat/Vocal"], ["parts", "🎺 Bè"], ["out", "⬇ Xuất"]] as const;
 type Tab = (typeof TABS)[number][0];
 const SEC_TYPES = (Object.keys(SECTIONS) as SectionType[]).filter((k) => k !== "song");
 const DRUM_LEVELS: [number | null, string][] = [[null, "Theo đoạn"], [0, "Không"], [1, "Nhẹ"], [2, "Vừa"], [3, "Mạnh"]];
@@ -595,17 +596,29 @@ export default function BandStudio(p: BandProps) {
         {tempoOff && <span className="bd-chip warn">Tempo khác file ({fBpm}): beat/vocal tạm tắt</span>}
       </div>
 
-      <div className="dr-toolbar bd-transport">
-        <button type="button" className="primary" onClick={() => (playing ? stop() : void play())}>{playing ? "⏹ Dừng" : "▶ Phát"}</button>
-        <span className="bd-pos" ref={posRef} aria-live="off">{pos}</span>
-        <label className="bd-field">Tempo <input type="range" min={40} max={200} value={st.bpm} onChange={(e) => set({ bpm: Number(e.target.value) })} aria-label="Tempo" /> <b>{st.bpm}</b></label>
-        {st.bpm !== baseBpm && <button type="button" className="bd-mini" onClick={() => set({ bpm: baseBpm })}>Tempo gốc ({baseBpm})</button>}
-        <label className="bd-field">Tông
-          <select value={st.shift} onChange={(e) => { stop(); set({ shift: Number(e.target.value) }); }}>
-            {Array.from({ length: 13 }, (_, i) => i - 6).map((i) => <option key={i} value={i}>{i > 0 ? "+" : ""}{i} cung</option>)}
-          </select>
-        </label>
-      </div>
+      <StudioControls
+        ready
+        playing={playing}
+        stopStyle
+        pauseLabel="Dừng"
+        onPlay={() => (playing ? stop() : void play())}
+        onRestart={() => { stop(); set(st.mode === "score" ? { startBar: 1 } : { startIdx: 0 }); }}
+        onPrev={st.mode === "score" ? () => set({ startBar: Math.max(1, st.startBar - 1) }) : undefined}
+        onNext={st.mode === "score" ? () => set({ startBar: Math.min(S.measures.length, st.startBar + 1) }) : undefined}
+        tools={<span className="bd-pos" ref={posRef} aria-live="off">{pos}</span>}
+        tempo={{ value: st.bpm, min: 40, max: 200, base: baseBpm, onChange: (v) => set({ bpm: v }) }}
+        metronome={{ on: st.click, set: (v) => set({ click: v }) }}
+        countIn={{ on: st.countBars > 0, set: (v) => set({ countBars: v ? Math.max(1, st.countBars) || 1 : 0 }), label: st.countBars === 2 ? "Đếm vào 2 ô" : "Đếm vào" }}
+        beat={p.beatUrl ? { on: !st.mute.beat, set: (v) => set({ mute: { ...st.mute, beat: !v } }) } : null}
+        options={(
+          <label className="sc-check">Tông
+            <select value={st.shift} onChange={(e) => { stop(); set({ shift: Number(e.target.value) }); }}>
+              {Array.from({ length: 13 }, (_, i) => i - 6).map((i) => <option key={i} value={i}>{i > 0 ? "+" : ""}{i} cung</option>)}
+            </select>
+          </label>
+        )}
+        mixer={{ open: tab === "mix", toggle: () => setTab("mix") }}
+      />
 
       <div className="bd-modes" role="radiogroup" aria-label="Chế độ">
         <button type="button" role="radio" aria-checked={st.mode === "score"} className={st.mode === "score" ? "on" : ""} disabled={S.blank} onClick={() => { stop(); set({ mode: "score" }); }}>

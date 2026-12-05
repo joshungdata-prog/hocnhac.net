@@ -3,6 +3,7 @@
  * Xướng âm (viết lại từ module solfege V4.102 của web cũ).
  * Hát đúng tên nốt để nhân vật bước tới; có micro bắt cao độ, phím ảo, bản nhạc sáng nốt và hai chế độ đọc.
  */
+import StudioControls, { StudioButton } from "../StudioControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   demoLane, extractMxl, isZip, MicStabilizer, parseMusicXml, solfegeLanes, solfegeName, solfegeNameOctave, SolfegeGame,
@@ -378,16 +379,21 @@ export default function SolfegeTrainer({ config }: { config: SolfegeConfig }) {
       </div>
       {loadNote && <p className="sf-note muted">{loadNote}</p>}
 
-      <div className="sf-toolbar">
-        <button type="button" className="primary" onClick={start} disabled={!lane}>{info.playing ? "⏸ Tạm dừng" : started && !info.finished ? "▶ Tiếp tục" : "▶ Bắt đầu"}</button>
-        <button type="button" onClick={restart}>↺ Làm lại</button>
-        <button type="button" className={micState === "on" ? "on" : ""} onClick={() => (micState === "on" ? stopMic() : startMic())} aria-pressed={micState === "on"}>
-          🎙 {micState === "on" ? "Tắt micro" : micState === "asking" ? "Đang xin quyền…" : "Bật micro"}
-        </button>
-        <button type="button" className={showKeys ? "on" : ""} onClick={() => setShowKeys((v) => !v)} aria-pressed={showKeys}>🎹 Phím ảo</button>
-        <button type="button" onClick={playSample}>🔊 Nghe nốt</button>
-        <button type="button" className={showSettings ? "on" : ""} onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings}>⚙ Cài đặt</button>
-      </div>
+      <StudioControls
+        ready={!!lane}
+        playing={info.playing}
+        onPlay={start}
+        playLabel={started && !info.finished ? "Tiếp tục" : "Bắt đầu"}
+        onRestart={restart}
+        restartLabel="Làm lại"
+        tools={<>
+          <StudioButton icon="mic" label={micState === "on" ? "Tắt micro" : micState === "asking" ? "Đang xin quyền…" : "Bật micro"} on={micState === "on"} busy={micState === "asking"}
+            onClick={() => (micState === "on" ? stopMic() : startMic())} />
+          <StudioButton icon="keyboard" label="Phím ảo" on={showKeys} onClick={() => setShowKeys((v) => !v)} />
+          <StudioButton icon="speaker" label="Nghe nốt" onClick={playSample} />
+          <StudioButton icon="settings" label="Cài đặt" on={showSettings} onClick={() => setShowSettings((v) => !v)} />
+        </>}
+      />
       {(micState === "denied" || micState === "unsupported") && (
         <p className="sf-warn">
           {micState === "denied" ? "Trình duyệt chưa cho dùng micro. Bấm biểu tượng ổ khóa cạnh địa chỉ trang, cho phép Micro rồi bấm Bật micro lại. Trong lúc đó bạn có thể dùng Phím ảo." : "Trình duyệt này không hỗ trợ micro. Hãy dùng Phím ảo."}

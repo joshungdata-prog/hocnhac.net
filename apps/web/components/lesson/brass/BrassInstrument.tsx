@@ -15,109 +15,154 @@ interface Props {
   label: string;
 }
 
-const Valve = ({ n, x, y, down, cap = 14 }: { n: number; x: number; y: number; down: boolean; cap?: number }) => (
+/** Ống đồng tròn: viền tối, thân vàng, dải sáng, vệt phản chiếu (giả khối trụ như ảnh chụp). */
+const Tube = ({ d, w }: { d: string; w: number }) => (
+  <g fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+    <path d={d} stroke="#5e3f08" strokeWidth={w + 2.4} />
+    <path d={d} stroke="#b47e17" strokeWidth={w} />
+    <path d={d} stroke="#e2b245" strokeWidth={w * 0.62} transform={`translate(0 ${-w * 0.12})`} />
+    <path d={d} stroke="#fff4c4" strokeWidth={Math.max(1, w * 0.16)} transform={`translate(0 ${-w * 0.26})`} opacity={0.9} />
+  </g>
+);
+
+/** Gradient dùng chung cho kèn: đồng sơn mài, crôm, khảm trai. */
+const Defs = ({ id }: { id: string }) => (
+  <defs>
+    <linearGradient id={`${id}-cyl`} x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stopColor="#7a5410" />
+      <stop offset=".22" stopColor="#d9a43a" />
+      <stop offset=".38" stopColor="#fff1bd" />
+      <stop offset=".55" stopColor="#d8a239" />
+      <stop offset="1" stopColor="#6e4a0c" />
+    </linearGradient>
+    <linearGradient id={`${id}-bell`} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stopColor="#fff0b8" />
+      <stop offset=".18" stopColor="#f0c55a" />
+      <stop offset=".55" stopColor="#c48a1f" />
+      <stop offset=".8" stopColor="#e8b84a" />
+      <stop offset="1" stopColor="#7a5410" />
+    </linearGradient>
+    <radialGradient id={`${id}-throat`} cx="50%" cy="50%" r="50%">
+      <stop offset="0" stopColor="#3b2603" />
+      <stop offset=".55" stopColor="#8a5f12" />
+      <stop offset=".85" stopColor="#e6b64a" />
+      <stop offset="1" stopColor="#fff1bd" />
+    </radialGradient>
+    <linearGradient id={`${id}-silver`} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stopColor="#ffffff" />
+      <stop offset=".45" stopColor="#a9b2ba" />
+      <stop offset=".6" stopColor="#eef2f5" />
+      <stop offset="1" stopColor="#5f6870" />
+    </linearGradient>
+    <radialGradient id={`${id}-pearl`} cx="40%" cy="30%" r="80%">
+      <stop offset="0" stopColor="#ffffff" />
+      <stop offset=".6" stopColor="#efe9dc" />
+      <stop offset="1" stopColor="#bfb5a2" />
+    </radialGradient>
+  </defs>
+);
+
+/** Một van piston: ống van đồng, thân piston, nút bấm khảm trai; nhấn xuống khi thế bấm có van này. */
+const Valve = ({ id, n, x, top, h, down, w = 22 }: { id: string; n: number; x: number; top: number; h: number; down: boolean; w?: number }) => (
   <g className={`bi-valve${down ? " down" : ""}`} data-valve={n}>
+    <rect x={x - w / 2} y={top} width={w} height={h} rx={3} fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={1} />
+    <rect x={x - w / 2 - 1.5} y={top + 4} width={w + 3} height={5} rx={2} fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={0.8} />
+    <rect x={x - w / 2 - 1.5} y={top + h - 9} width={w + 3} height={9} rx={2} fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={0.8} />
+    <rect x={x - w / 2 - 2} y={top - 5} width={w + 4} height={7} rx={2.5} fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={0.8} />
     <g className="bi-piston">
-      <rect x={x - 2.5} y={y - 22} width={5} height={22} rx={2} fill="#c9b27a" />
-      <rect x={x - cap / 2} y={y - 28} width={cap} height={8} rx={3} className="bi-cap" />
+      <rect x={x - 2.2} y={top - 22} width={4.4} height={18} fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={0.6} />
+      <ellipse cx={x} cy={top - 24} rx={w * 0.42} ry={4.2} fill="#8a6418" />
+      <ellipse cx={x} cy={top - 26} rx={w * 0.42} ry={4.2} className="bi-cap" style={{ fill: down ? undefined : `url(#${id}-pearl)` }} />
     </g>
-    <text x={x} y={y - 34} textAnchor="middle" className="bi-num">{n}</text>
+    <text x={x} y={top - 36} textAnchor="middle" className="bi-num">{n}</text>
   </g>
 );
 
 function Trumpet({ valves }: { valves: Set<string> }) {
+  const id = "bt";
+  const vx = [190, 218, 246];
   return (
-    <svg viewBox="0 0 420 170" className="bi-svg" role="img" aria-label="Trumpet ba van">
-      <defs>
-        <linearGradient id="bi-gold" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe99a" />
-          <stop offset=".5" stopColor="#e3a92d" />
-          <stop offset="1" stopColor="#b57d17" />
-        </linearGradient>
-      </defs>
-      <g fill="none" strokeLinecap="round">
-        {/* Ống thổi */}
-        <path d="M26 96 H160" stroke="#b9821b" strokeWidth={9} />
-        <path d="M26 94 H160" stroke="#f3cf6b" strokeWidth={3} />
-        {/* Vòng ống điều chỉnh phía dưới */}
-        <path d="M160 124 H112 Q88 124 88 108 Q88 92 108 92" stroke="#c48d22" strokeWidth={9} />
-        {/* Ống nối giữa các van */}
-        <path d="M160 108 H240" stroke="#c48d22" strokeWidth={8} />
-        <path d="M240 124 H298 Q322 124 322 104 Q322 84 298 84 H240" stroke="#c48d22" strokeWidth={9} />
-        {/* Ống ra loa */}
-        <path d="M240 70 H332" stroke="#b9821b" strokeWidth={11} />
-        <path d="M240 67 H332" stroke="#f3cf6b" strokeWidth={3} />
-      </g>
-      <path d="M330 60 Q370 58 402 26 L402 114 Q370 82 330 80 Z" fill="url(#bi-gold)" stroke="#a7731a" strokeWidth={2} />
-      <ellipse cx={402} cy={70} rx={8} ry={44} fill="#f6d77a" stroke="#a7731a" strokeWidth={2} />
-      <rect x={14} y={89} width={14} height={14} rx={4} fill="#d8d8d8" stroke="#9aa" />
-      {/* Ba ống van */}
-      {[172, 200, 228].map((x) => <rect key={x} x={x - 10} y={58} width={20} height={78} rx={6} fill="url(#bi-gold)" stroke="#a7731a" strokeWidth={1.5} />)}
-      {[1, 2, 3].map((n, i) => <Valve key={n} n={n} x={172 + i * 28} y={58} down={valves.has(String(n))} />)}
+    <svg viewBox="0 0 420 175" className="bi-svg" role="img" aria-label="Trumpet ba van">
+      <Defs id={id} />
+      {/* Ống ra loa: từ cụm van vòng ra sau rồi chạy dọc phía trên tới loa */}
+      <Tube d="M180 104 H86 Q60 104 60 82 Q60 60 86 60 H312" w={9} />
+      {/* Ống chỉnh âm chính phía trước cụm van */}
+      <Tube d="M256 92 H312 Q334 92 334 110 Q334 128 312 128 H256" w={8.5} />
+      {/* Ống van 3 và van 1 */}
+      <Tube d="M246 132 V150 Q246 160 236 160 H210 Q200 160 200 150" w={6.5} />
+      <Tube d="M190 132 V146 Q190 152 182 152 H172 Q166 152 166 146 V132" w={6} />
+      <circle cx="232" cy="164" r="4" fill="none" stroke="#b47e17" strokeWidth={2.2} />
+      {/* Loa kèn */}
+      <path d="M306 54 Q356 52 398 18 L398 106 Q356 70 306 68 Z" fill={`url(#${id}-bell)`} stroke="#5e3f08" strokeWidth={1.4} />
+      <path d="M312 56 Q356 54 392 26" fill="none" stroke="#fff4c4" strokeWidth={2} opacity={0.8} />
+      <ellipse cx="398" cy="62" rx="9" ry="44" fill={`url(#${id}-throat)`} stroke="#6e4a0c" strokeWidth={1.6} />
+      <ellipse cx="398" cy="62" rx="9" ry="44" fill="none" stroke="#fff1bd" strokeWidth={1} opacity={0.7} />
+      {/* Ống dẫn hơi từ miệng thổi */}
+      <Tube d="M44 84 H120 Q150 84 168 90" w={7} />
+      {/* Miệng thổi bạc */}
+      <path d="M8 76 Q18 78 22 81 H46 V87 H22 Q18 90 8 92 Z" fill={`url(#${id}-silver)`} stroke="#4e565e" strokeWidth={0.8} />
+      <ellipse cx="8" cy="84" rx="3" ry="8" fill="#d9dee2" stroke="#4e565e" strokeWidth={0.8} />
+      {/* Móc ngón út */}
+      <path d="M150 84 Q150 74 160 74" fill="none" stroke="#b47e17" strokeWidth={2.4} strokeLinecap="round" />
+      {vx.map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={64} h={70} down={valves.has(String(i + 1))} />)}
     </svg>
   );
 }
 
 function LowBrass({ valves, name }: { valves: Set<string>; name: string }) {
+  const id = "bl";
   return (
-    <svg viewBox="0 0 260 290" className="bi-svg bi-tall" role="img" aria-label={name}>
-      <defs>
-        <linearGradient id="bi-gold2" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#b57d17" />
-          <stop offset=".45" stopColor="#ffe99a" />
-          <stop offset="1" stopColor="#c58b1d" />
-        </linearGradient>
-      </defs>
-      {/* Loa hướng lên */}
-      <path d="M150 20 L232 20 Q214 40 206 78 L178 78 Q170 40 150 20 Z" fill="url(#bi-gold2)" stroke="#a7731a" strokeWidth={2} />
-      <ellipse cx={191} cy={20} rx={41} ry={8} fill="#f6d77a" stroke="#a7731a" strokeWidth={2} />
-      {/* Thân */}
-      <rect x={172} y={76} width={40} height={140} rx={18} fill="url(#bi-gold2)" stroke="#a7731a" strokeWidth={2} />
-      <path d="M178 214 Q178 262 128 262 Q70 262 70 214 V150" fill="none" stroke="#c48d22" strokeWidth={22} strokeLinecap="round" />
-      <path d="M174 214 Q174 256 128 256 Q76 256 76 214 V150" fill="none" stroke="#f3cf6b" strokeWidth={4} strokeLinecap="round" />
-      <path d="M70 150 Q70 120 96 120 H150" fill="none" stroke="#c48d22" strokeWidth={10} />
-      <path d="M40 84 Q60 96 70 120" fill="none" stroke="#b9821b" strokeWidth={6} />
-      <rect x={32} y={76} width={12} height={12} rx={4} fill="#d8d8d8" stroke="#9aa" />
-      {/* Ba van ở mặt trước */}
-      {[96, 122, 148].map((x) => <rect key={x} x={x - 9} y={128} width={18} height={62} rx={6} fill="url(#bi-gold2)" stroke="#a7731a" strokeWidth={1.5} />)}
-      {[1, 2, 3].map((n, i) => <Valve key={n} n={n} x={96 + i * 26} y={128} down={valves.has(String(n))} cap={13} />)}
+    <svg viewBox="0 0 260 300" className="bi-svg bi-tall" role="img" aria-label={name}>
+      <Defs id={id} />
+      {/* Ống thân lớn: vòng đáy */}
+      <Tube d="M196 212 Q196 272 132 272 Q72 272 72 214 V160" w={24} />
+      {/* Ống chỉnh âm và ống phụ phía sau */}
+      <Tube d="M72 160 Q72 128 100 128 H150" w={11} />
+      <Tube d="M150 196 H112 Q92 196 92 216 Q92 236 112 236 H176" w={8} />
+      {/* Ống dẫn hơi và miệng thổi */}
+      <Tube d="M44 92 Q62 102 72 128" w={6.5} />
+      <path d="M26 82 Q34 84 38 87 L50 94 L47 99 L35 92 Q30 94 23 92 Z" fill={`url(#${id}-silver)`} stroke="#4e565e" strokeWidth={0.8} />
+      {/* Thân trụ và loa hướng lên */}
+      <rect x="172" y="80" width="44" height="140" rx="20" fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={1.4} />
+      <path d="M146 22 L238 22 Q216 46 210 84 L178 84 Q172 46 146 22 Z" fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={1.4} />
+      <ellipse cx="192" cy="22" rx="46" ry="9" fill={`url(#${id}-throat)`} stroke="#6e4a0c" strokeWidth={1.6} />
+      <rect x="170" y="150" width="48" height="8" rx="3" fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={0.8} />
+      {[98, 124, 150].map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={136} h={60} w={20} down={valves.has(String(i + 1))} />)}
     </svg>
   );
 }
 
 function Trombone({ position }: { position: string }) {
+  const id = "bb";
   const pos = position && /\d/.test(position) ? position : "";
   const shift = pos ? slideFraction(pos) * 110 : 0;
   return (
-    <svg viewBox="0 0 450 170" className="bi-svg" role="img" aria-label={`Trombone${pos ? `, vị trí ${pos}` : ""}`}>
-      <defs>
-        <linearGradient id="bi-gold3" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffe99a" />
-          <stop offset=".5" stopColor="#e3a92d" />
-          <stop offset="1" stopColor="#b57d17" />
-        </linearGradient>
-      </defs>
-      {/* Phần loa (cố định) */}
-      <path d="M16 40 Q56 52 96 58 L96 74 Q56 80 16 92 Z" fill="url(#bi-gold3)" stroke="#a7731a" strokeWidth={2} />
-      <ellipse cx={16} cy={66} rx={7} ry={26} fill="#f6d77a" stroke="#a7731a" strokeWidth={2} />
-      <path d="M96 66 H150 Q170 66 170 86 Q170 106 150 106 H118" fill="none" stroke="#c48d22" strokeWidth={8} />
-      {/* Ống trong (cố định) */}
-      <path d="M150 66 H300 M150 106 H300" stroke="#d9b75a" strokeWidth={6} strokeLinecap="round" />
-      <rect x={112} y={100} width={12} height={12} rx={4} fill="#d8d8d8" stroke="#9aa" />
+    <svg viewBox="0 0 450 175" className="bi-svg" role="img" aria-label={`Trombone${pos ? `, vị trí ${pos}` : ""}`}>
+      <Defs id={id} />
+      {/* Phần loa (cố định) và ống cong phía sau */}
+      <Tube d="M96 66 H150 Q172 66 172 86 Q172 106 150 106 H112" w={8.5} />
+      <path d="M14 34 Q56 50 98 60 L98 72 Q56 82 14 98 Z" fill={`url(#${id}-bell)`} stroke="#5e3f08" strokeWidth={1.4} />
+      <ellipse cx="14" cy="66" rx="7" ry="32" fill={`url(#${id}-throat)`} stroke="#6e4a0c" strokeWidth={1.6} />
+      {/* Ống trong (cố định), mạ niken */}
+      <path d="M150 66 H302 M150 106 H302" stroke={`url(#${id}-silver)`} strokeWidth={5} strokeLinecap="round" />
+      <path d="M150 65 H302 M150 105 H302" stroke="#f4f7f9" strokeWidth={1.4} strokeLinecap="round" />
+      <path d="M120 100 L104 108 L106 116 L122 108 Z" fill={`url(#${id}-silver)`} stroke="#4e565e" strokeWidth={0.8} />
+      {/* Thanh nối tay cầm */}
+      <rect x="160" y="70" width="6" height="32" rx="2" fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={0.6} />
       {/* Cần kéo (trượt theo vị trí) */}
       <g className="bi-slide" style={{ transform: `translateX(${shift}px)` }}>
-        <path d="M176 66 H300 Q326 66 326 86 Q326 106 300 106 H176" fill="none" stroke="#c48d22" strokeWidth={10} strokeLinecap="round" />
-        <path d="M176 64 H300" fill="none" stroke="#f3cf6b" strokeWidth={3} strokeLinecap="round" />
-        <rect x={200} y={70} width={10} height={32} rx={3} fill="#a7731a" />
+        <Tube d="M178 66 H302 Q328 66 328 86 Q328 106 302 106 H178" w={9.5} />
+        <rect x="198" y="70" width="10" height="32" rx="3" fill={`url(#${id}-cyl)`} stroke="#5e3f08" strokeWidth={0.8} />
+        <circle cx="336" cy="86" r="3.5" fill="#d9dee2" stroke="#4e565e" strokeWidth={0.8} />
       </g>
       {/* Vạch vị trí 1…7 */}
       {[1, 2, 3, 4, 5, 6, 7].map((p) => {
-        const x = 205 + slideFraction(String(p)) * 110;
+        const x = 203 + slideFraction(String(p)) * 110;
         const on = pos && Math.round(parseFloat(pos)) === p;
         return (
           <g key={p} className={`bi-pos${on ? " on" : ""}`}>
-            <line x1={x} y1={128} x2={x} y2={138} />
-            <text x={x} y={154} textAnchor="middle">{p}</text>
+            <line x1={x} y1={130} x2={x} y2={140} />
+            <text x={x} y={157} textAnchor="middle">{p}</text>
           </g>
         );
       })}

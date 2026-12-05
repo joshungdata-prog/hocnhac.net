@@ -1,5 +1,6 @@
 "use client";
 
+import StudioControls, { StudioCheck } from "@/components/lesson/StudioControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   beatTicks, buildScoreLayout, buildTimeline, CountVoice, displayXml, extractMxl, filterHandXml, hitTest, isZip, parseMusicXml,
@@ -485,68 +486,51 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
 
   return (
     <div className={`player${fullscreen ? " is-fullscreen" : ""}`} ref={playerRef}>
-      <div className="player-bar" role="toolbar" aria-label="Điều khiển phát">
-        <button type="button" onClick={restart} title="Phát lại từ đầu" aria-label="Phát lại từ đầu">⏮</button>
-        <button type="button" className="primary" onClick={togglePlay} disabled={status.kind !== "ready"} aria-label={playing ? "Dừng" : "Phát"}>
-          {playing ? "⏸" : "▶"}
-        </button>
-        <label className="tempo">
-          <span>Tempo</span>
-          <input
-            type="range" min={lesson.tempoMin} max={lesson.tempoMax} value={bpm}
-            onChange={(ev) => setBpm(Number(ev.target.value))} aria-label="Tempo"
-          />
-          <input
-            type="number" min={lesson.tempoMin} max={lesson.tempoMax} value={bpm}
-            onChange={(ev) => setBpm(Math.max(lesson.tempoMin, Math.min(lesson.tempoMax, Number(ev.target.value) || lesson.tempo)))}
-            aria-label="Số tempo"
-          />
-        </label>
-        <div className="group">
-          <button type="button" className={loop.a !== null ? "on" : ""} onClick={() => markLoop("a")} title="Đặt điểm A">A</button>
-          <button type="button" className={loop.b !== null ? "on" : ""} onClick={() => markLoop("b")} title="Đặt điểm B">B</button>
-          {(loop.a !== null || loop.b !== null) && (
-            <button type="button" onClick={() => setLoop({ a: null, b: null })} title="Bỏ A-B">✕</button>
-          )}
-          {loopOn && <span className="badge">A-B</span>}
-        </div>
-        <div className="group toggles">
-          <Toggle on={opt.piano} onClick={() => toggle("piano")}>Piano</Toggle>
-          {lesson.hasBeat && <Toggle on={opt.beat} onClick={() => toggle("beat")}>Beat</Toggle>}
-          {lesson.hasVocal && <Toggle on={opt.vocal} onClick={() => toggle("vocal")}>Vocal</Toggle>}
-          <Toggle on={opt.metronome} onClick={() => toggle("metronome")}>Metronome</Toggle>
-          <Toggle on={opt.countIn} onClick={() => toggle("countIn")}>Đếm vào</Toggle>
-          <Toggle on={opt.ball} onClick={() => toggle("ball")}>Viên bi</Toggle>
-          <Toggle on={opt.cursor} onClick={() => toggle("cursor")}>Vạch</Toggle>
-          <Toggle on={opt.calm} onClick={() => toggle("calm")}>Giảm chuyển động</Toggle>
-        </div>
-        <div className="group" role="group" aria-label="Chọn tay">
-          {(["both", "right", "left"] as const).map((h) => (
-            <Toggle key={h} on={view.hand === h} onClick={() => setView((v) => ({ ...v, hand: h }))}>
-              {h === "both" ? "Hai tay" : h === "right" ? "Tay phải" : "Tay trái"}
-            </Toggle>
-          ))}
-        </div>
-        <div className="group">
-          <label className="tempo">
-            <span>Tông</span>
-            <select
-              value={view.transpose}
-              onChange={(ev) => setView((v) => ({ ...v, transpose: Number(ev.target.value) }))}
-              aria-label="Dịch giọng (nửa cung)"
-            >
-              {Array.from({ length: 25 }, (_, i) => i - 12).map((k) => (
-                <option key={k} value={k}>{k > 0 ? `+${k}` : k}</option>
+      <div className="player-sticky">
+        <StudioControls
+          ready={status.kind === "ready"}
+          playing={playing}
+          onPlay={togglePlay}
+          onRestart={restart}
+          loop={{
+            a: loop.a !== null,
+            b: loop.b !== null,
+            onA: () => (loop.a !== null ? setLoop({ a: null, b: null }) : markLoop("a")),
+            onB: () => markLoop("b"),
+          }}
+          onFullscreen={toggleFullscreen}
+          tempo={{ value: bpm, min: lesson.tempoMin, max: lesson.tempoMax, base: lesson.tempo, onChange: setBpm }}
+          metronome={{ on: opt.metronome, set: () => toggle("metronome") }}
+          countIn={{ on: opt.countIn, set: () => toggle("countIn") }}
+          beat={lesson.hasBeat ? { on: opt.beat, set: () => toggle("beat") } : null}
+          options={<>
+            {lesson.hasVocal && <StudioCheck label="Vocal" on={opt.vocal} set={() => toggle("vocal")} />}
+            <StudioCheck label="Piano" on={opt.piano} set={() => toggle("piano")} />
+            <span className="sc-seg" role="group" aria-label="Chọn tay">
+              {(["both", "right", "left"] as const).map((h) => (
+                <button key={h} type="button" className={view.hand === h ? "on" : ""} aria-pressed={view.hand === h} onClick={() => setView((v) => ({ ...v, hand: h }))}>
+                  {h === "both" ? "Hai tay" : h === "right" ? "Tay phải" : "Tay trái"}
+                </button>
               ))}
-            </select>
-          </label>
+            </span>
+            <label className="sc-check">Tông
+              <select value={view.transpose} onChange={(ev) => setView((v) => ({ ...v, transpose: Number(ev.target.value) }))} aria-label="Dịch giọng (nửa cung)">
+                {Array.from({ length: 25 }, (_, i) => i - 12).map((k) => <option key={k} value={k}>{k > 0 ? `+${k}` : k}</option>)}
+              </select>
+            </label>
+            <StudioCheck label="Tên nốt" on={view.noteNames} set={() => setView((v) => ({ ...v, noteNames: !v.noteNames }))} />
+            <StudioCheck label="Lời" on={view.lyrics} set={() => setView((v) => ({ ...v, lyrics: !v.lyrics }))} />
+            <StudioCheck label="Viên bi" on={opt.ball} set={() => toggle("ball")} />
+            <StudioCheck label="Vạch" on={opt.cursor} set={() => toggle("cursor")} />
+            <StudioCheck label="Giảm chuyển động" on={opt.calm} set={() => toggle("calm")} />
+          </>}
+        />
+        <div className="player-pos">
+          {loopOn && <span className="badge">Lặp A–B</span>}
           {view.transpose !== 0 && (lesson.hasBeat || lesson.hasVocal) && <span className="badge">Beat/Vocal tạm tắt khi đổi tông</span>}
-          <Toggle on={view.noteNames} onClick={() => setView((v) => ({ ...v, noteNames: !v.noteNames }))}>Tên nốt</Toggle>
-          <Toggle on={view.lyrics} onClick={() => setView((v) => ({ ...v, lyrics: !v.lyrics }))}>Lời</Toggle>
-          <button type="button" className={fullscreen ? "on" : ""} onClick={toggleFullscreen} aria-pressed={fullscreen} title={fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}>⛶</button>
+          <span className="pos" aria-live="off">Ô {position.measure || "–"}</span>
+          <div className="progress" aria-hidden="true"><span style={{ width: `${(position.progress * 100).toFixed(1)}%` }} /></div>
         </div>
-        <span className="pos" aria-live="off">Ô {position.measure || "–"}</span>
-        <div className="progress" aria-hidden="true"><span style={{ width: `${(position.progress * 100).toFixed(1)}%` }} /></div>
       </div>
 
       {status.kind === "error" && <p className="error">{status.message}</p>}

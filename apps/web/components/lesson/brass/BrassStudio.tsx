@@ -11,6 +11,8 @@ import {
 } from "@hocnhac/music-engine";
 import TimelineView, { type TimelineSource } from "@/components/player/TimelineView";
 import BrassInstrument, { fingeringText } from "./BrassInstrument";
+import StudioControls, { StudioButton, StudioCheck } from "../StudioControls";
+import Icon from "../Icon";
 import { VoiceReader } from "./reader";
 import { BrassSampler } from "./sampler";
 
@@ -639,35 +641,34 @@ export default function BrassStudio({ config, lessonTempo }: { config: BrassConf
         </div>
       )}
 
-      <div className="dr-toolbar">
-        <button type="button" className="primary" onClick={togglePlay} disabled={!ready}>{playing ? "⏸ Tạm dừng" : "▶ Phát"}</button>
-        <button type="button" onClick={restart} disabled={!ready}>↺ Từ đầu</button>
-        <button type="button" onClick={() => stepBar(-1)} disabled={!ready} aria-label="Lùi một ô nhịp">◀ Ô trước</button>
-        <button type="button" onClick={() => stepBar(1)} disabled={!ready} aria-label="Tiến một ô nhịp">Ô sau ▶</button>
-        <span className="dr-ab">
-          <button type="button" className={loop.a !== null ? "on" : ""} onClick={() => setPoint("a")} disabled={!ready} title="Đặt điểm A (bấm lại để bỏ lặp)">A</button>
-          <button type="button" className={loop.b !== null ? "on" : ""} onClick={() => setPoint("b")} disabled={!ready} title="Đặt điểm B để lặp A–B">B</button>
-        </span>
-        <button type="button" className={reading === "on" ? "on" : ""} onClick={toggleReading} disabled={!ready || practice || reading === "loading" || !parts.some((p) => p.pitched)} aria-pressed={reading === "on"} aria-busy={reading === "loading"}>🗣 {reading === "loading" ? "Đang tải…" : "Đọc nhạc"}</button>
-        <button type="button" className={practice ? "on" : ""} onClick={togglePractice} disabled={!ready || !parts.some((p) => p.pitched)} aria-pressed={practice}>🎤 {practice ? "Đang luyện" : "Luyện kèn"}</button>
-        <button type="button" onClick={fullscreen} aria-label="Toàn màn hình">⛶</button>
-      </div>
-      <div className="dr-options">
-        <label className="dr-tempo">Tempo <input type="range" min={30} max={220} value={bpm} onChange={(ev) => setBpm(Number(ev.target.value))} /> <b>{bpm} BPM</b></label>
-        {bpm !== baseBpm && <button type="button" className="dr-link" onClick={() => setBpm(baseBpm)}>Tempo gốc ({baseBpm})</button>}
-        <label className="dr-check"><input type="checkbox" checked={metro} onChange={(ev) => setMetro(ev.target.checked)} /> Metronome</label>
-        <label className="dr-check"><input type="checkbox" checked={countIn} onChange={(ev) => setCountIn(ev.target.checked)} /> Đếm vào 2 ô</label>
-        {beatOk && <label className="dr-check"><input type="checkbox" checked={beatOn} onChange={(ev) => setBeatOn(ev.target.checked)} /> Nhạc beat</label>}
-        {selected >= 0 && (
-          <label className="dr-check"><input type="checkbox" checked={muted.has(selected)} onChange={(ev) => setMuted((m) => {
+      <StudioControls
+        ready={ready}
+        playing={playing}
+        onPlay={togglePlay}
+        onRestart={restart}
+        onPrev={() => stepBar(-1)}
+        onNext={() => stepBar(1)}
+        loop={{ a: loop.a !== null, b: loop.b !== null, onA: () => setPoint("a"), onB: () => setPoint("b") }}
+        tools={<>
+          <StudioButton icon="speech" label={reading === "loading" ? "Đang tải…" : "Đọc nhạc"} on={reading === "on"} busy={reading === "loading"}
+            onClick={toggleReading} disabled={!ready || practice || reading === "loading" || !parts.some((p) => p.pitched)} />
+          <StudioButton icon="mic" label={practice ? "Đang luyện" : "Luyện kèn"} on={practice} onClick={togglePractice} disabled={!ready || !parts.some((p) => p.pitched)} />
+        </>}
+        onFullscreen={fullscreen}
+        tempo={{ value: bpm, min: 30, max: 220, base: baseBpm, onChange: setBpm }}
+        metronome={{ on: metro, set: setMetro }}
+        countIn={{ on: countIn, set: setCountIn, label: "Đếm vào 2 ô" }}
+        beat={beatOk ? { on: beatOn, set: setBeatOn } : null}
+        options={selected >= 0 ? (
+          <StudioCheck label="Tắt bè của tôi (tự thổi)" on={muted.has(selected)} set={(v) => setMuted((m) => {
             const n = new Set(m);
-            if (ev.target.checked) n.add(selected);
+            if (v) n.add(selected);
             else n.delete(selected);
             return n;
-          })} /> Tắt bè của tôi (tự thổi)</label>
-        )}
-        <button type="button" className={`dr-link ${showMixer ? "on" : ""}`} onClick={() => setShowMixer((v) => !v)} aria-expanded={showMixer}>🎚 Mixer</button>
-      </div>
+          })} />
+        ) : null}
+        mixer={{ open: showMixer, toggle: () => setShowMixer((v) => !v) }}
+      />
       {showMixer && (
         <div className="dr-mixer br-mixer">
           {parts.map((p) => (
@@ -688,28 +689,28 @@ export default function BrassStudio({ config, lessonTempo }: { config: BrassConf
         </div>
       )}
 
-      {ready && info && (
+      {ready && selected >= 0 && info && (
         <div className="br-stage">
           <div className="br-inst">
             <BrassInstrument profile={info.profile} value={resting ? "" : value} midi={resting ? null : fing.midi} label={info.profile.name} />
-            <small className="muted">{info.profile.name}{info.transpose ? ` · bè chuyển giọng ${info.transpose > 0 ? "+" : ""}${info.transpose} nửa cung` : ""}</small>
-          </div>
-          <div className="br-hud" aria-live="polite">
-            <div className="br-hud-note">
-              <small>NỐT</small>
-              <b>{step && !resting ? writtenLabel(e?.byId.get(step.noteId)) : "—"}</b>
-              {step && !resting && info.transpose !== 0 && <span className="muted small">Âm thực {soundLabel(step.midi)}</span>}
+            <small className="br-inst-name">{info.profile.name}{info.transpose ? ` · bè chuyển giọng ${info.transpose > 0 ? "+" : ""}${info.transpose} nửa cung` : ""}</small>
+            <div className="br-hud" aria-live="polite">
+              <div className="br-hud-note">
+                <small>NỐT</small>
+                <b>{step && !resting ? writtenLabel(e?.byId.get(step.noteId)) : "—"}</b>
+                {step && !resting && info.transpose !== 0 && <span className="muted small">Âm thực {soundLabel(step.midi)}</span>}
+              </div>
+              <div className="br-hud-fing">
+                <small>THẾ BẤM</small>
+                <b>{info.profile ? fingeringText(info.profile, value, resting || !step) : "—"}</b>
+              </div>
+              <div className="br-hud-next">
+                <small>TIẾP</small>
+                <span>{nextStep ? `${writtenLabel(e?.byId.get(nextStep.noteId))} · ${fingeringText(info.profile, fingOf(nextStep).value, false)}` : "—"}</span>
+              </div>
+              <button type="button" className="br-hud-hear" onClick={hearTarget} disabled={!step} aria-label="Nghe nốt này" title="Nghe nốt này"><Icon name="speaker" size={16} /></button>
             </div>
-            <div className="br-hud-fing">
-              <small>THẾ BẤM</small>
-              <b>{info.profile ? fingeringText(info.profile, value, resting || !step) : "—"}</b>
-              {info.config.fingering_note && <span className="muted small">{info.config.fingering_note}</span>}
-            </div>
-            <div className="br-hud-next">
-              <small>TIẾP</small>
-              <span>{nextStep ? `${writtenLabel(e?.byId.get(nextStep.noteId))} · ${fingeringText(info.profile, fingOf(nextStep).value, false)}` : "—"}</span>
-            </div>
-            <button type="button" className="dr-link" onClick={hearTarget} disabled={!step}>🔊 Nghe nốt này</button>
+            {info.config.fingering_note && <span className="br-inst-tip muted small">{info.config.fingering_note}</span>}
           </div>
         </div>
       )}

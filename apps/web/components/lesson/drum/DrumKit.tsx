@@ -47,6 +47,7 @@ const SHELL_BOX = { x: 294, y: 256, w: 698, h: 348 };
 
 const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showNames, onHit }, ref) {
   const pads = useRef(new Map<DrumKey, SVGGElement>());
+  const sparks = useRef(new Map<DrumKey, SVGGElement>());
   const nextEls = useRef(new Map<DrumKey, SVGEllipseElement>());
   const hands = useRef<HandsHandle>(null);
 
@@ -59,6 +60,14 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
       const p = padFor(k);
       if (!p) return;
       strike(p, strong);
+      // Điểm chạm: chớp sáng nhỏ ngay chỗ đầu dùi chạm mặt trống / cymbal (chờ dùi xuống tới nơi).
+      const sp = sparks.current.get(p.k);
+      if (sp && typeof sp.animate === "function") {
+        sp.animate(
+          [{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: `scale(${strong ? 1.1 : 0.85})`, offset: 0.18 }, { opacity: 0.85, transform: `scale(${strong ? 1.25 : 0.95})`, offset: 0.45 }, { opacity: 0, transform: `scale(${strong ? 1.6 : 1.2})` }],
+          { duration: p.cym ? 520 : 380, delay: p.k === "kick" ? 0 : 40, easing: "ease-out" },
+        );
+      }
       const el = pads.current.get(p.k);
       if (!el || typeof el.animate !== "function") return;
       el.animate(
@@ -109,6 +118,12 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
           <stop offset=".78" stopColor="#fff" />
           <stop offset="1" stopColor="#000" />
         </radialGradient>
+        <radialGradient id="dk-spark">
+          <stop offset="0" stopColor="#fffdf2" />
+          <stop offset=".22" stopColor="rgba(255,214,110,.95)" />
+          <stop offset=".55" stopColor="rgba(255,160,40,.55)" />
+          <stop offset="1" stopColor="rgba(255,130,20,0)" />
+        </radialGradient>
         <mask id="dk-edge" maskContentUnits="userSpaceOnUse">
           <rect x="0" y="0" width="1149" height="750" fill="url(#dk-fade)" />
         </mask>
@@ -131,6 +146,13 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
             pointerEvents="none"
           >
             <ellipse cx={p.x} cy={p.y} rx={p.rx} ry={p.ry} fill="url(#dk-glow)" />
+          </g>
+          <g ref={(el) => { if (el) sparks.current.set(p.k, el); else sparks.current.delete(p.k); }} className="dk-spark" style={{ transformOrigin: `${p.x}px ${p.y}px` }} pointerEvents="none">
+            <ellipse cx={p.x} cy={p.y} rx={p.k === "kick" ? 52 : 42} ry={p.k === "kick" ? 52 : p.cym ? 17 : 21} fill="url(#dk-spark)" />
+            {p.k !== "kick" && [0, 40, 80, 100, 140, 180].map((d) => {
+              const a = (d * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a) * (p.cym ? 0.4 : 0.5);
+              return <line key={d} x1={p.x + c * 14} y1={p.y - sn * 14} x2={p.x + c * 44} y2={p.y - sn * 44} stroke="#ffb53d" strokeWidth={3} strokeLinecap="round" />;
+            })}
           </g>
           <ellipse {...bind(p.k)} cx={p.x} cy={p.y} rx={p.rx} ry={p.ry} />
           {(showNames || KEY_OF[p.k]) && (

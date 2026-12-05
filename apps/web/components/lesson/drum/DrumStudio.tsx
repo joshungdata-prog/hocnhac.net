@@ -9,6 +9,7 @@ import {
   PAD_OF, parseMusicXml, PPQ, tickToSeconds, Transport, type DrumHit, type DrumKey, type Score, type Timeline,
 } from "@hocnhac/music-engine";
 import TimelineView, { type TimelineSource } from "@/components/player/TimelineView";
+import StudioControls, { StudioButton, StudioCheck } from "@/components/lesson/StudioControls";
 import DrumKit, { KIT_COLORS, type DrumKitHandle, type KitColor } from "./DrumKit";
 import { DrumSampler, KIT_STYLES, type KitStyle } from "./sampler";
 
@@ -420,27 +421,18 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
       </div>
       {note && ready && <p className="sf-note muted">{note}</p>}
 
-      <div className="dr-toolbar">
-        <button type="button" className="primary" onClick={togglePlay} disabled={!ready}>{playing ? "⏸ Tạm dừng" : "▶ Phát"}</button>
-        <button type="button" onClick={restart} disabled={!ready}>↺ Từ đầu</button>
-        <button type="button" onClick={() => stepBar(-1)} disabled={!ready} aria-label="Lùi một ô nhịp">◀ Ô trước</button>
-        <button type="button" onClick={() => stepBar(1)} disabled={!ready} aria-label="Tiến một ô nhịp">Ô sau ▶</button>
-        <span className="dr-ab">
-          <button type="button" className={loop.a !== null ? "on" : ""} onClick={() => setPoint("a")} disabled={!ready} title="Đặt điểm A (bấm lại để bỏ lặp)">A</button>
-          <button type="button" className={loop.b !== null ? "on" : ""} onClick={() => setPoint("b")} disabled={!ready} title="Đặt điểm B để lặp A–B">B</button>
-        </span>
-        <button type="button" className={practice ? "on" : ""} onClick={togglePractice} disabled={!ready} aria-pressed={practice}>🎯 {practice ? "Đang luyện" : "Luyện tập"}</button>
-        <button type="button" onClick={fullscreen} aria-label="Toàn màn hình">⛶</button>
-      </div>
-      <div className="dr-options">
-        <label className="dr-tempo">Tempo <input type="range" min={40} max={220} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} /> <b>{bpm} BPM</b></label>
-        {bpm !== baseBpm && <button type="button" className="dr-link" onClick={() => setBpm(baseBpm)}>Tempo gốc ({baseBpm})</button>}
-        <label className="dr-check"><input type="checkbox" checked={metro} onChange={(e) => setMetro(e.target.checked)} /> Metronome</label>
-        <label className="dr-check"><input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.target.checked)} /> Đếm vào 2 ô</label>
-        {beatOk && <label className="dr-check"><input type="checkbox" checked={beatOn} onChange={(e) => setBeatOn(e.target.checked)} /> Nhạc beat</label>}
-        <label className="dr-check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Tên trống</label>
-        <button type="button" className={`dr-link ${showMixer ? "on" : ""}`} onClick={() => setShowMixer((v) => !v)} aria-expanded={showMixer}>🎚 Âm lượng</button>
-      </div>
+      <StudioControls
+        ready={ready} playing={playing} onPlay={togglePlay} onRestart={restart} onPrev={() => stepBar(-1)} onNext={() => stepBar(1)}
+        loop={{ a: loop.a !== null, b: loop.b !== null, onA: () => setPoint("a"), onB: () => setPoint("b") }}
+        tools={<StudioButton icon="target" label={practice ? "Đang luyện" : "Luyện tập"} on={practice} onClick={togglePractice} disabled={!ready} />}
+        onFullscreen={fullscreen}
+        tempo={{ value: bpm, min: 40, max: 220, base: baseBpm, onChange: setBpm }}
+        metronome={{ on: metro, set: setMetro }}
+        countIn={{ on: countIn, set: setCountIn, label: "Đếm vào 2 ô" }}
+        beat={beatOk ? { on: beatOn, set: setBeatOn } : null}
+        options={<StudioCheck label="Tên trống" on={showNames} set={setShowNames} />}
+        mixer={{ open: showMixer, toggle: () => setShowMixer((v) => !v) }}
+      />
       {showMixer && (
         <div className="dr-mixer">
           {([["drum", "Tiếng trống"], ["metro", "Metronome"], ...(beatOk ? [["beat", "Nhạc beat"]] : [])] as [keyof typeof vol, string][]).map(([k, label]) => (

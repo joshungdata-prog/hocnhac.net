@@ -4,6 +4,7 @@
  * chọn bè để học (phân phổ), hình nhạc cụ chỉ thế bấm theo nốt đang phát, mixer từng bè, beat nền, đếm vào,
  * lặp A–B, và chế độ Luyện kèn: thổi từng nốt vào micro, đúng cao độ ±10 cent thì qua nốt.
  */
+import type { StageTheme } from "@/lib/stage-themes";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   beatTicks, BrassGate, brassFingering, brassParts, brassPitch, brassSteps, buildTimeline, CountVoice, demoBrassXml, drumHits, drumTimeline,
@@ -82,7 +83,7 @@ function stepAt(steps: BrassStep[], tick: number): number {
   return ans;
 }
 
-export default function BrassStudio({ config, lessonTempo }: { config: BrassConfig; lessonTempo?: number }) {
+export default function BrassStudio({ config, lessonTempo, stage = "none" }: { config: BrassConfig; lessonTempo?: number; stage?: StageTheme }) {
   const eng = useRef<Engine | null>(null);
   const mic = useRef<Mic | null>(null);
   const gate = useRef(new BrassGate(10, 0.18));
@@ -691,7 +692,7 @@ export default function BrassStudio({ config, lessonTempo }: { config: BrassConf
 
       {ready && selected >= 0 && info && (
         <div className="br-stage">
-          <div className="br-inst">
+          <div className={`br-inst stage-${stage}`}>
             <BrassInstrument profile={info.profile} value={resting ? "" : value} midi={resting ? null : fing.midi} label={info.profile.name} />
             <small className="br-inst-name">{info.profile.name}{info.transpose ? ` · bè chuyển giọng ${info.transpose > 0 ? "+" : ""}${info.transpose} nửa cung` : ""}</small>
             <div className="br-hud" aria-live="polite">

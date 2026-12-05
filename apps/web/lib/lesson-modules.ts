@@ -213,7 +213,7 @@ export interface BrassEdit {
   parts: Record<string, BrassPartEdit>;
 }
 export const BRASS_PRESET_KEYS = ["trumpet", "trombone", "tuba", "french_horn", "alto_sax", "tenor_sax", "clarinet", "flute", "percussion"] as const;
-export const BRASS_PROFILE_KEYS = ["trumpet_bb", "trombone", "helicon_bb", "tuba_bb", "baritone_bc", "baritone_tc", "alto_sax", "baritone_sax", "clarinet_boehm", "clarinet_german", "custom"] as const;
+export const BRASS_PROFILE_KEYS = ["trumpet_bb", "trombone", "helicon_bb", "sousaphone_bb", "tuba_bb", "baritone_bc", "baritone_tc", "alto_sax", "baritone_sax", "clarinet_boehm", "clarinet_german", "custom"] as const;
 
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 

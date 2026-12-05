@@ -119,81 +119,103 @@ const Valve = ({ id, n, x, top, h, down, w = 20 }: { id: string; n: number; x: n
 
 function Trumpet({ valves }: { valves: Set<string> }) {
   const id = "bt";
-  const vx = [196, 224, 252];
+  const vx = [181, 203, 225];
   return (
     <svg viewBox="0 0 440 185" className="bi-svg" role="img" aria-label="Trumpet ba van">
       <Defs id={id} />
-      {/* Vòng lớn bên trái nối ống dẫn hơi */}
-      <Tube d="M190 142 H122 Q98 142 98 120 Q98 98 122 98" w={9} />
-      {/* Ống chỉnh âm chính bên phải */}
-      <Tube d="M258 114 H318 Q340 114 340 130 Q340 146 318 146 H258" w={8.5} />
-      {/* Ống van 2–3 dưới cụm van */}
-      <Tube d="M224 150 V162 Q224 170 232 170 H244 Q252 170 252 162 V150" w={6} />
-      {/* Ống ra loa */}
-      <Tube d="M258 80 H326" w={9} />
-      <BellRight id={id} x0={322} x1={432} y={80} r0={5.5} r1={46} />
-      {/* Ống dẫn hơi từ miệng thổi */}
-      <Tube d="M44 98 H190" w={7.5} />
-      <Mouthpiece id={id} x={10} y={98} />
-      <Ferrule id={id} x={62} y={98} w={7.5} len={12} />
-      <Ferrule id={id} x={150} y={98} w={7.5} />
-      <Ferrule id={id} x={140} y={142} w={9} />
-      <Ferrule id={id} x={300} y={80} w={9} />
-      <Ferrule id={id} x={292} y={114} w={8.5} />
-      <Ferrule id={id} x={292} y={146} w={8.5} />
+      {/* Vòng lớn bên trái (nối van 1 về ống dẫn hơi) */}
+      <Tube d="M176 92 H96 Q76 92 76 114 Q76 137 98 137 H120" w={8.5} />
+      {/* Ống van 1 (chữ U dưới bên trái) */}
+      <Tube d="M182 123 H124 Q114 123 114 130.5 Q114 138 124 138 H182" w={6.5} />
+      {/* Ống van 3 (chữ U bên phải) và vòng chỉnh âm chính lớn bên phải */}
+      <Tube d="M226 121 H312 Q320 121 320 129.5 Q320 138 312 138 H226" w={6.5} />
+      <Tube d="M300 82 H318 Q340 82 340 109 Q340 137 318 137 H300" w={8.5} />
+      {/* Loa và ống loa (nằm sau, phía trên ống dẫn hơi) */}
+      <Tube d="M226 79 H262" w={8} />
+      <BellRight id={id} x0={252} x1={426} y={84} r0={5.5} r1={55} />
+      {/* Ống dẫn hơi: từ miệng thổi chạy dài phía trên, ngang qua cụm van tới vòng bên phải */}
+      <Tube d="M44 81 H302" w={7.5} />
+      <Mouthpiece id={id} x={12} y={81} />
+      <Ferrule id={id} x={48} y={81} w={7.5} len={7} />
+      <Ferrule id={id} x={72} y={81} w={7.5} len={10} />
+      <Ferrule id={id} x={156} y={81} w={7.5} />
+      <Ferrule id={id} x={286} y={82} w={8.5} />
+      <Ferrule id={id} x={126} y={137} w={8.5} len={7} />
+      <Ferrule id={id} x={130} y={123} w={6.5} />
+      <Ferrule id={id} x={130} y={138} w={6.5} />
+      <Ferrule id={id} x={280} y={121} w={6.5} />
+      <Ferrule id={id} x={286} y={138} w={6.5} />
+      {/* Thanh giằng */}
+      <rect x="153.5" y="86" width="3" height="32" fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.5} />
+      <rect x="307.5" y="87" width="3" height="31" fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.5} />
       {/* Móc ngón út và vòng ngón áp út */}
-      <path d="M276 76 V62 Q276 55 283 55 Q290 55 290 60" fill="none" stroke={C.base} strokeWidth={2.6} strokeLinecap="round" />
-      <circle cx="306" cy="130" r="6" fill="none" stroke={C.base} strokeWidth={2.4} />
-      {vx.map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={70} h={78} down={valves.has(String(i + 1))} />)}
+      <path d="M245 78 V64 Q245 58 251 58 Q257 58 257 63" fill="none" stroke={C.base} strokeWidth={2.6} strokeLinecap="round" />
+      <path d="M245 78 V64 Q245 58 251 58" fill="none" stroke={C.hi} strokeWidth={0.8} strokeLinecap="round" />
+      <circle cx="255" cy="105" r="7.5" fill="none" stroke={C.edge} strokeWidth={3.2} />
+      <circle cx="255" cy="105" r="7.5" fill="none" stroke={C.mid} strokeWidth={1.8} />
+      {vx.map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={70} h={92} w={17} down={valves.has(String(i + 1))} />)}
     </svg>
   );
 }
 
-/** Kèn đồng trầm đứng (tuba, baritone): loa hướng lên, ba van phía trước. */
+/** Tuba / bass (và baritone, bản nhỏ hơn): loa lớn hướng lên, thân ống xuống vòng đáy tròn, cụm van giữa, ống dẫn hơi ra bên phải. */
 function UprightBrass({ valves, name, small }: { valves: Set<string>; name: string; small?: boolean }) {
   const id = small ? "bu2" : "bu";
-  const bw = small ? 34 : 46;
+  const br = small ? 44 : 60; // bán kính miệng loa
+  const tw = small ? 22 : 28;
   return (
-    <svg viewBox="0 0 260 300" className="bi-svg bi-tall" role="img" aria-label={name}>
+    <svg viewBox="0 0 270 320" className="bi-svg bi-tall" role="img" aria-label={name}>
       <Defs id={id} />
-      <Tube d="M196 214 Q196 274 132 274 Q72 274 72 214 V160" w={small ? 20 : 24} />
-      <Tube d="M72 160 Q72 128 100 128 H150" w={10} />
-      <Tube d="M150 202 H112 Q92 202 92 222 Q92 242 112 242 H176" w={8} />
-      <Tube d="M48 96 Q64 106 72 128" w={6.5} />
-      <Mouthpiece id={id} x={30} y={86} rot={28} s={0.75} />
-      <Ferrule id={id} x={72} y={176} w={small ? 20 : 24} v />
-      <Ferrule id={id} x={128} y={242} w={8} />
-      <rect x={194 - bw * 0.45} y="84" width={bw * 0.9} height="136" rx={bw * 0.4} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={1.2} />
-      <path d={`M${194 - bw} 22 L${194 + bw} 22 Q${194 + bw * 0.5} 46 ${194 + bw * 0.38} 88 L${194 - bw * 0.38} 88 Q${194 - bw * 0.5} 46 ${194 - bw} 22 Z`} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={1.2} />
-      <ellipse cx="194" cy="22" rx={bw} ry="8.5" fill={`url(#${id}-throat)`} stroke={C.edge} strokeWidth={1.2} />
-      <ellipse cx="194" cy="22" rx={bw} ry="8.5" fill="none" stroke={C.hi} strokeWidth={1.1} opacity={0.8} />
-      <rect x={194 - bw * 0.5} y="150" width={bw} height="7" rx="2" fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.8} />
-      {[98, 124, 150].map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={140} h={62} w={19} down={valves.has(String(i + 1))} />)}
+      {/* Vòng đáy lớn: thân ống bên phải đi xuống, vòng qua đáy, lên bên trái vào cụm van */}
+      <Tube d="M172 150 V232 Q172 292 116 292 Q60 292 60 232 V178 Q60 158 80 158 H88" w={tw} />
+      <Ferrule id={id} x={60} y={200} w={tw} v len={10} />
+      <Ferrule id={id} x={116} y={292} w={tw} len={10} />
+      {/* Ống van dưới cụm van */}
+      <Tube d="M92 222 V246 Q92 258 104 258 H124 Q136 258 136 246 V222" w={8} />
+      <Tube d="M114 222 V236 Q114 244 122 244 H150 Q158 244 158 236 V200 H142" w={6.5} />
+      {/* Ống nối cụm van lên thân loa */}
+      <Tube d="M138 164 H160" w={10} />
+      {/* Thân côn và loa hướng lên */}
+      <path d={`M156 152 L152 112 C150 76 ${172 - br * 0.35} 46 ${172 - br} 26 L${172 + br} 26 C${172 + br * 0.35} 46 194 76 192 112 L188 152 Z`} fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={1.2} />
+      <path d={`M155 140 L153 112 C152 80 ${172 - br * 0.4} 50 ${172 - br + 8} 30`} fill="none" stroke={C.hi} strokeWidth={1.6} opacity={0.75} />
+      <ellipse cx="172" cy="26" rx={br} ry={br * 0.17} fill={`url(#${id}-throat)`} stroke={C.edge} strokeWidth={1.2} />
+      <ellipse cx="172" cy="26" rx={br} ry={br * 0.17} fill="none" stroke={C.hi} strokeWidth={1.1} opacity={0.8} />
+      <rect x="151" y="112" width="42" height="7" rx="2" fill={`url(#${id}-cyl)`} stroke={C.edge} strokeWidth={0.8} />
+      {/* Ống dẫn hơi ra bên phải, miệng thổi hướng sang phải */}
+      <Tube d="M136 180 Q190 182 206 168 Q214 160 226 158" w={6} />
+      <Mouthpiece id={id} x={256} y={158} rot={180} s={0.85} />
+      <Ferrule id={id} x={190} y={176} w={6} len={7} />
+      {[92, 114, 136].map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={150} h={74} w={18} down={valves.has(String(i + 1))} />)}
     </svg>
   );
 }
 
-/** Helicon: thân ống cuộn tròn quanh vai, loa mở sang phải, cụm van ở giữa vòng. */
-function Helicon({ valves, name }: { valves: Set<string>; name: string }) {
-  const id = "bh";
+/** Sousaphone / Helicon: thân ống cuộn quanh người, loa lớn hướng ra trước ở trên cao, cụm van bên phải. */
+function Sousaphone({ valves, name }: { valves: Set<string>; name: string }) {
+  const id = "bs";
   return (
-    <svg viewBox="0 0 320 290" className="bi-svg bi-tall bi-wide" role="img" aria-label={name}>
+    <svg viewBox="0 0 300 330" className="bi-svg bi-tall bi-wide" role="img" aria-label={name}>
       <Defs id={id} />
-      {/* Vòng ống lớn: từ chân loa phía trên đi vòng trái, xuống dưới, lên bên phải */}
-      <Tube d="M196 70 Q156 52 118 62 Q46 84 44 160 Q46 246 140 256 Q226 258 246 184 Q252 160 240 140" w={24} />
-      <Ferrule id={id} x={45} y={160} w={24} v len={11} />
-      <Ferrule id={id} x={140} y={256} w={24} len={11} />
+      {/* Vòng ống lớn quanh người */}
+      <Tube d="M96 168 Q36 186 38 236 Q42 302 140 308 Q236 310 250 250 Q258 212 222 192" w={26} />
+      <Ferrule id={id} x={140} y={308} w={26} len={11} />
+      <Ferrule id={id} x={40} y={240} w={26} v len={11} />
+      {/* Cổ ngỗng đi lên loa */}
+      <Tube d="M96 168 Q120 160 122 136 Q124 112 140 102" w={20} />
+      <Ferrule id={id} x={122} y={136} w={20} v len={10} />
+      {/* Loa hướng ra trước: thân côn + miệng loa tròn */}
+      <path d="M128 112 L150 92 Q170 40 206 18 Q256 4 270 52 Q278 96 236 124 Q196 136 170 120 Z" fill={`url(#${id}-bell)`} stroke={C.edge} strokeWidth={1.2} />
+      <ellipse cx="216" cy="70" rx="50" ry="56" fill={`url(#${id}-throat)`} stroke={C.edge} strokeWidth={1.4} transform="rotate(-18 216 70)" />
+      <ellipse cx="216" cy="70" rx="50" ry="56" fill="none" stroke={C.hi} strokeWidth={2} opacity={0.85} transform="rotate(-18 216 70)" />
+      <ellipse cx="216" cy="70" rx="40" ry="45" fill="none" stroke={C.mid} strokeWidth={1} opacity={0.6} transform="rotate(-18 216 70)" />
       {/* Ống trong nối cụm van */}
-      <Tube d="M240 140 Q232 136 214 136 H186" w={10} />
-      <Tube d="M118 208 H96 Q84 208 84 194 Q84 180 96 180 H112" w={8} />
-      <Tube d="M178 208 H212 Q226 208 226 194 Q226 180 212 180 H190" w={8} />
-      {/* Ống dẫn hơi + miệng thổi (trong vòng, hướng sang trái) */}
-      <Tube d="M122 100 H182 Q196 100 196 114 V136" w={6} />
-      <Mouthpiece id={id} x={92} y={100} s={0.8} />
-      {/* Loa */}
-      <BellRight id={id} x0={190} x1={304} y={74} r0={14} r1={58} />
-      <Ferrule id={id} x={200} y={74} w={28} len={12} />
-      {[126, 150, 174].map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={152} h={60} w={18} down={valves.has(String(i + 1))} />)}
+      <Tube d="M222 192 Q206 184 196 194" w={10} />
+      <Tube d="M178 252 V266 Q178 274 186 274 H210 Q218 274 218 266 V252" w={7} />
+      <Tube d="M198 252 V260 Q198 266 204 266 H232 Q240 266 240 258 V226 H222" w={6} />
+      {/* Ống dẫn hơi và miệng thổi (hướng vào người chơi, bên trái) */}
+      <Tube d="M176 214 H150 Q132 214 128 200" w={6} />
+      <Mouthpiece id={id} x={106} y={196} s={0.8} rot={18} />
+      {[178, 198, 218].map((x, i) => <Valve key={x} id={id} n={i + 1} x={x} top={196} h={58} w={16} down={valves.has(String(i + 1))} />)}
     </svg>
   );
 }
@@ -301,7 +323,7 @@ export default function BrassInstrument({ profile, value, midi, label }: Props) 
   return (
     <div className={`brass-instrument kind-${profile.kind}`} aria-label={label}>
       {profile.kind === "valves" && <Trumpet valves={valves} />}
-      {profile.kind === "tall" && (profile.id.startsWith("helicon") ? <Helicon valves={valves} name={profile.name} />
+      {profile.kind === "tall" && (/helicon|sousa/.test(profile.id) ? <Sousaphone valves={valves} name={profile.name} />
         : <UprightBrass valves={valves} name={profile.name} small={profile.id.startsWith("baritone")} />)}
       {profile.kind === "slide" && <Trombone position={value} />}
       {profile.kind === "chart" && <Woodwind profile={profile} midi={midi} />}

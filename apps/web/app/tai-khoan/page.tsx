@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { readSession, SESSION_COOKIE } from "@/lib/auth";
 import LogoutButton from "./logout-button";
+import StagePicker from "./stage-picker";
+import { getStageTheme } from "@/lib/stage-theme";
 
 const ROLE_LABEL: Record<string, string> = { admin: "Admin quản trị", teacher: "Giáo viên", student: "Học viên" };
 
@@ -16,6 +18,7 @@ export default async function AccountPage() {
         <p><a href="/bai-hoc">Bài học có bản nhạc (trình phát mới)</a></p>
         {(session.role === "admin" || session.role === "teacher") && <><p><a href="/soan-bai">Soạn bài (bản thử)</a></p><p><a href="/thu-vien">Thư viện tài nguyên (bản thử)</a></p></>}
         <p><a href="/cong-cu">Công cụ âm nhạc miễn phí</a></p>
+        {session.role === "admin" && <StagePicker initial={await getStageTheme()} />}
         <LogoutButton />
       </div>
     </main>

@@ -21,16 +21,23 @@ type Key = St & { t: number; ez: "in" | "out" };
 
 /** Ảnh tay: kích thước, điểm nắm dùi (giữa bàn tay, trên trục dùi), góc nghiêng sẵn của dùi trong ảnh. */
 const SPRITE = [
-  { src: "/images/drum/hand-left.png", w: 232, h: 358, gx: 61, gy: 296, base: 28.9 },
-  { src: "/images/drum/hand-right.png", w: 232, h: 358, gx: 170, gy: 297, base: -28.8 },
+  { src: "/images/drum/hand-left.png", w: 224, h: 359, gx: 62.1, gy: 294, base: 28 },
+  { src: "/images/drum/hand-right.png", w: 224, h: 361, gx: 162.9, gy: 295.2, base: -28 },
 ];
-const S = 1.05; // tỉ lệ ảnh tay trong khung bộ trống
-const L = 327 * S; // từ chỗ nắm tới đầu dùi
+// Dùi dài cỡ 1,4 lần đường kính trống snare (vùng snare rộng 176 đơn vị) để cân đối với bộ trống.
+const L = 250; // từ chỗ nắm tới đầu dùi
+const S = L / 321; // tỉ lệ ảnh tay
 const SPLIT = 590; // bên trái dùng tay trái, bên phải dùng tay phải
-const REST: St[] = [{ tx: 470, ty: 300, len: 0.8 }, { tx: 712, ty: 305, len: 0.8 }];
+const REST: St[] = [{ tx: 486, ty: 330, len: 0.8 }, { tx: 694, ty: 334, len: 0.8 }];
+/** Người chơi ngồi cố định giữa bộ trống: vai trái, vai phải (ngoài khung, phía dưới). */
+const SHOULDER = [{ x: 450, y: 960 }, { x: 730, y: 960 }];
 
-/** Góc nghiêng dùi (độ, dương = đầu dùi lệch phải) theo vị trí đầu dùi: tay trái nghiêng vào trong, tay phải ngược lại. */
-const leanOf = (h: number, tx: number) => (h ? Math.max(-38, Math.min(10, -15 + (tx - 690) / 11)) : Math.max(-10, Math.min(38, 15 + (tx - 470) / 11)));
+/** Góc nghiêng dùi (độ, dương = đầu dùi lệch phải): theo hướng từ vai tới điểm gõ, cộng độ chụm vào giữa của thế matched grip. */
+const leanOf = (h: number, tx: number, ty: number) => {
+  const sh = SHOULDER[h];
+  const deg = (Math.atan2(tx - sh.x, sh.y - ty) * 180) / Math.PI + (h ? -16 : 16);
+  return Math.max(-48, Math.min(48, deg));
+};
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const EASE = { in: (k: number) => k * k * (1.4 - 0.4 * k), out: (k: number) => 1 - (1 - k) ** 3 };
@@ -46,7 +53,7 @@ const Hands = forwardRef<HandsHandle, object>(function Hands(_, ref) {
   const draw = (h: number) => {
     const s = st.current[h];
     const sp = SPRITE[h];
-    const lean = leanOf(h, s.tx);
+    const lean = leanOf(h, s.tx, s.ty);
     const a = (lean * Math.PI) / 180;
     // Chỗ nắm dùi cách đầu dùi một đoạn bằng phần dùi nhìn thấy.
     const gx = s.tx - Math.sin(a) * L * s.len, gy = s.ty + Math.cos(a) * L * s.len;
@@ -54,7 +61,7 @@ const Hands = forwardRef<HandsHandle, object>(function Hands(_, ref) {
     const wrist = (1 - s.len) * (h ? 14 : -14);
     g.current[h]?.setAttribute(
       "transform",
-      `translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${(lean + wrist).toFixed(2)}) scale(${(S * 0.9).toFixed(3)} ${(S * (0.35 + 0.65 * s.len)).toFixed(3)}) rotate(${-sp.base}) translate(${-sp.gx} ${-sp.gy})`,
+      `translate(${gx.toFixed(1)} ${gy.toFixed(1)}) rotate(${(lean + wrist).toFixed(2)}) scale(${S.toFixed(3)} ${(S * (0.45 + 0.55 * s.len)).toFixed(3)}) rotate(${-sp.base}) translate(${-sp.gx} ${-sp.gy})`,
     );
   };
 
@@ -107,6 +114,13 @@ const Hands = forwardRef<HandsHandle, object>(function Hands(_, ref) {
       last.current[h] = now;
       const r = rest.current[h];
       const lift = strong ? 0.62 : 0.74;
+      // Giữ thăng bằng: tay này với xa sang một bên thì tay kia (đang rảnh) hơi dịch ngược lại rồi về chỗ.
+      const o = 1 - h, ro = rest.current[o];
+      const reach = x - REST[h].tx;
+      if (now - last.current[o] > 260 && Math.abs(reach) > 60) {
+        const dx = Math.max(-34, Math.min(34, -reach * 0.14));
+        go(o, [{ ...ro, tx: ro.tx + dx, ty: ro.ty + 6, dt: 170 }, { ...ro, dt: 320 }]);
+      }
       // Gõ dồn (khoảng cách ngắn) thì nhịp tay ngắn lại, nảy thấp hơn.
       const q = Math.max(0.55, Math.min(1, gap / 320));
       go(h, [

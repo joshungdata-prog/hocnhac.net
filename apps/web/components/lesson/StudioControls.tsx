@@ -63,11 +63,11 @@ export default function StudioControls(p: StudioControlsProps) {
   return (
     <div className="sc-wrap">
       <div className="sc-row" role="toolbar" aria-label="Điều khiển phát">
+        {p.onRestart && <StudioButton icon="restart" label={p.restartLabel ?? "Từ đầu"} onClick={p.onRestart} disabled={!p.ready} short />}
         <button type="button" className="sc-btn sc-play" onClick={p.onPlay} disabled={!p.ready} aria-label={p.playing ? (p.pauseLabel ?? "Tạm dừng") : (p.playLabel ?? "Phát")}>
           <Icon name={playIcon} size={20} />
           <span>{p.playing ? (p.pauseLabel ?? "Tạm dừng") : (p.playLabel ?? "Phát")}</span>
         </button>
-        {p.onRestart && <StudioButton icon="restart" label={p.restartLabel ?? "Từ đầu"} onClick={p.onRestart} disabled={!p.ready} short />}
         {p.onPrev && <StudioButton icon="prev" label="Ô trước" title="Lùi một ô nhịp" onClick={p.onPrev} disabled={!p.ready} short />}
         {p.onNext && <StudioButton icon="next" label="Ô sau" title="Tiến một ô nhịp" onClick={p.onNext} disabled={!p.ready} short />}
         {p.loop && (

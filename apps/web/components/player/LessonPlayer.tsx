@@ -553,7 +553,8 @@ export default function LessonPlayer({ lesson }: { lesson: LessonForPlayer }) {
         )}
       </div>
       {mode === "timeline" && status.kind === "ready" && (
-        <TimelineView source={timelineSource} pxPerSecond={pxPerSecond} calm={opt.calm} onSeek={onTimelineSeek} kind={tlKind} />
+        <TimelineView source={timelineSource} pxPerSecond={pxPerSecond} calm={opt.calm} onSeek={onTimelineSeek} kind={tlKind}
+          playing={playing} onPlay={() => void togglePlay()} onRestart={() => void restart()} />
       )}
 
       <div className="score-wrap" ref={wrapRef} hidden={mode === "timeline"}>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { secondsToTick, tickToSeconds, type Score, type Timeline } from "@hocnhac/music-engine";
+import Icon from "@/components/lesson/Icon";
 import { paintStaffTimeline, staffBand, staffGutter, staffTrackCount } from "./staffTimeline";
 
 export type TimelineKind = "staff" | "roll";
@@ -28,7 +29,7 @@ export interface TimelineSource {
  * Ctrl + cuộn chuột (hoặc chụm hai ngón trên bàn di chuột) cũng thu phóng. Mức thu phóng nhớ theo trình duyệt.
  */
 export default function TimelineView({
-  source, pxPerSecond, calm, onSeek, kind = "staff", extra,
+  source, pxPerSecond, calm, onSeek, kind = "staff", extra, playing, onPlay, onRestart,
 }: {
   source: () => TimelineSource | null;
   pxPerSecond: number;
@@ -37,11 +38,34 @@ export default function TimelineView({
   kind?: TimelineKind;
   /** Nút thêm trên thanh thu phóng (ví dụ "Tổng phổ"). */
   extra?: ReactNode;
+  /** Nút phát gọn khi xem timeline toàn màn hình (thứ tự như bộ nút chung: Từ đầu · Phát/Dừng). */
+  playing?: boolean;
+  onPlay?: () => void;
+  onRestart?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [zoom, setZoom] = useState(1);
   const [stretch, setStretch] = useState(1);
   const loaded = useRef(false);
+  // Thanh thu phóng mờ, gọn khi không dùng; chạm vào mới sáng lên và mở hết nút, tự thu lại sau vài giây.
+  const [open, setOpen] = useState(false);
+  const [max, setMax] = useState(false);
+  const idle = useRef(0);
+  const poke = () => {
+    setOpen(true);
+    window.clearTimeout(idle.current);
+    idle.current = window.setTimeout(() => setOpen(false), 4500);
+  };
+  useEffect(() => () => window.clearTimeout(idle.current), []);
+  // Toàn màn hình: phủ kín cửa sổ (chạy được cả trên iPad), Esc để thoát, khoá cuộn trang phía sau.
+  useEffect(() => {
+    if (!max) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMax(false); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+  }, [max]);
   useEffect(() => {
     setZoom(readPref("tl-zoom", 1));
     setStretch(readPref("tl-stretch", 1));
@@ -116,19 +140,33 @@ export default function TimelineView({
 
   const step = (set: (f: (v: number) => number) => void, k: number) => set((v) => clampZoom(Math.round(v * k * 100) / 100));
   return (
-    <div className="tl-wrap">
-      <div className="tl-zoom" role="toolbar" aria-label="Thu phóng timeline">
+    <div className={`tl-wrap${max ? " tl-max" : ""}`}>
+      <div className={`tl-zoom${open ? " open" : ""}`} role="toolbar" aria-label="Thu phóng timeline" onPointerDown={poke} onFocus={poke}>
         {extra}
-        <span className="tl-zg">
-          <button type="button" onClick={() => step(setZoom, 1 / 1.2)} disabled={zoom <= ZMIN} aria-label="Thu nhỏ" title="Thu nhỏ">−</button>
-          <button type="button" className="tl-zv" onClick={() => setZoom(1)} title="Về cỡ chuẩn">{Math.round(zoom * 100)}%</button>
-          <button type="button" onClick={() => step(setZoom, 1.2)} disabled={zoom >= ZMAX} aria-label="Phóng to" title="Phóng to">+</button>
-        </span>
-        <span className="tl-zg">
-          <button type="button" onClick={() => step(setStretch, 1 / 1.25)} disabled={stretch <= ZMIN} aria-label="Nén nốt lại gần nhau" title="Nén (thấy nhiều ô nhịp hơn)">⇥⇤</button>
-          <button type="button" onClick={() => step(setStretch, 1.25)} disabled={stretch >= ZMAX} aria-label="Giãn nốt ra" title="Giãn (nốt thưa hơn)">⇤⇥</button>
-        </span>
+        {open ? (
+          <>
+            <span className="tl-zg">
+              <button type="button" onClick={() => step(setZoom, 1 / 1.2)} disabled={zoom <= ZMIN} aria-label="Thu nhỏ" title="Thu nhỏ">−</button>
+              <button type="button" className="tl-zv" onClick={() => setZoom(1)} title="Về cỡ chuẩn">{Math.round(zoom * 100)}%</button>
+              <button type="button" onClick={() => step(setZoom, 1.2)} disabled={zoom >= ZMAX} aria-label="Phóng to" title="Phóng to">+</button>
+            </span>
+            <span className="tl-zg">
+              <button type="button" onClick={() => step(setStretch, 1 / 1.25)} disabled={stretch <= ZMIN} aria-label="Nén nốt lại gần nhau" title="Nén (thấy nhiều ô nhịp hơn)">⇥⇤</button>
+              <button type="button" onClick={() => step(setStretch, 1.25)} disabled={stretch >= ZMAX} aria-label="Giãn nốt ra" title="Giãn (nốt thưa hơn)">⇤⇥</button>
+            </span>
+          </>
+        ) : (
+          <button type="button" className="tl-pill" aria-label="Thu phóng" title="Thu phóng">🔍 {Math.round(zoom * 100)}%</button>
+        )}
+        <button type="button" className={`tl-pill${max ? " on" : ""}`} onClick={() => setMax((v) => !v)} aria-pressed={max}
+          aria-label={max ? "Thoát toàn màn hình" : "Xem toàn màn hình"} title={max ? "Thoát toàn màn hình (Esc)" : "Xem toàn màn hình"}>{max ? "✕" : "⛶"}</button>
       </div>
+      {max && (onPlay || onRestart) && (
+        <div className="tl-transport" role="toolbar" aria-label="Điều khiển phát">
+          {onRestart && <button type="button" onClick={onRestart} aria-label="Từ đầu" title="Từ đầu"><Icon name="restart" size={18} /></button>}
+          {onPlay && <button type="button" className="tl-play" onClick={onPlay} aria-label={playing ? "Dừng" : "Phát"}><Icon name={playing ? "pause" : "play"} size={20} /></button>}
+        </div>
+      )}
       <canvas className="timeline" ref={canvasRef} onClick={onClick} aria-label={kind === "staff" ? "Timeline khuông nhạc: các nốt chạy về vạch phát và sáng lên khi vang" : "Timeline: các nốt chạy về vạch phát"} />
     </div>
   );

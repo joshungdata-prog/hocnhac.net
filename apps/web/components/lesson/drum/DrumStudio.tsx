@@ -464,7 +464,8 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
         {practice && <span className="miss">○ Bỏ lỡ {stats.missed}</span>}
         <span className="dr-feedback">{feedback}</span>
       </div>
-      {ready && <div className="dr-score"><TimelineView source={source} pxPerSecond={pxPerSecond} calm={calm} onSeek={(t) => void onSeek(t)} kind="staff" /></div>}
+      {ready && <div className="dr-score"><TimelineView source={source} pxPerSecond={pxPerSecond} calm={calm} onSeek={(t) => void onSeek(t)} kind="staff"
+        playing={playing} onPlay={() => void togglePlay()} onRestart={() => void restart()} /></div>}
       <p className="muted small dr-hint">Gõ phím <kbd>A</kbd> bass · <kbd>S</kbd> snare · <kbd>D</kbd> hi-hat · <kbd>F</kbd> <kbd>G</kbd> tom · <kbd>H</kbd> tom sàn · <kbd>J</kbd> crash · <kbd>K</kbd> ride, hoặc chạm vào trống. Trống điện cắm qua MIDI cũng dùng được.</p>
       {config.beat && <audio ref={beatRef} src={config.beat} preload="auto" />}
     </div>

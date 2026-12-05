@@ -9,14 +9,27 @@ import Hands, { type HandsHandle } from "./Hands";
 import { DRUM_KEYS, DRUM_LABELS, PAD_OF, type DrumKey } from "@hocnhac/music-engine";
 
 export type KitColor = "red" | "blue" | "purple" | "pink" | "clear";
-/** filter: phủ lên lớp thân trống (kit-shell.png) để đổi màu sơn; màu đỏ là ảnh gốc. */
-export const KIT_COLORS: { key: KitColor; label: string; shell: string; dark: string; filter: string }[] = [
-  { key: "red", label: "Đỏ", shell: "#8e1730", dark: "#5a0c1d", filter: "" },
-  { key: "blue", label: "Xanh", shell: "#1f5fae", dark: "#123d73", filter: "hue-rotate(215deg) saturate(1.25) brightness(1.15)" },
-  { key: "purple", label: "Tím", shell: "#6a2c96", dark: "#431a61", filter: "hue-rotate(-62deg) saturate(1.1) brightness(1.1)" },
-  { key: "pink", label: "Hồng", shell: "#d4789f", dark: "#a8547a", filter: "hue-rotate(-14deg) saturate(.6) brightness(1.9)" },
-  { key: "clear", label: "Trong suốt", shell: "rgba(190,205,220,.75)", dark: "rgba(120,140,160,.8)", filter: "grayscale(1) brightness(2.1) contrast(.8)" },
+/**
+ * Đổi màu sơn: lọc màu lớp thân trống (kit-shell.png) bằng bộ lọc SVG (feColorMatrix), chạy được cả Safari/iPad
+ * (CSS filter trên <image> trong SVG bị Safari bỏ qua). Các bước áp lần lượt như CSS filter; màu đỏ là ảnh gốc.
+ */
+type ColorOp = ["hue", number] | ["sat", number] | ["bri", number] | ["con", number];
+export const KIT_COLORS: { key: KitColor; label: string; shell: string; dark: string; ops: ColorOp[] }[] = [
+  { key: "red", label: "Đỏ", shell: "#8e1730", dark: "#5a0c1d", ops: [] },
+  { key: "blue", label: "Xanh", shell: "#1f5fae", dark: "#123d73", ops: [["hue", 215], ["sat", 1.25], ["bri", 1.15]] },
+  { key: "purple", label: "Tím", shell: "#6a2c96", dark: "#431a61", ops: [["hue", -62], ["sat", 1.1], ["bri", 1.1]] },
+  { key: "pink", label: "Hồng", shell: "#d4789f", dark: "#a8547a", ops: [["hue", -14], ["sat", 0.6], ["bri", 1.9]] },
+  { key: "clear", label: "Trong suốt", shell: "rgba(190,205,220,.75)", dark: "rgba(120,140,160,.8)", ops: [["sat", 0], ["bri", 2.1], ["con", 0.8]] },
 ];
+
+/** Một bước lọc màu thành feColorMatrix. */
+function ColorStep({ op }: { op: ColorOp }) {
+  const [t, v] = op;
+  if (t === "hue") return <feColorMatrix type="hueRotate" values={String(v)} />;
+  if (t === "sat") return <feColorMatrix type="saturate" values={String(v)} />;
+  const k = v, o = t === "con" ? 0.5 - 0.5 * v : 0;
+  return <feColorMatrix type="matrix" values={`${k} 0 0 0 ${o} 0 ${k} 0 0 ${o} 0 0 ${k} 0 ${o} 0 0 0 1 0`} />;
+}
 
 export interface DrumKitHandle {
   flash: (pad: DrumKey, strong?: boolean) => void;
@@ -51,6 +64,8 @@ const KICK_HEAD = { x: 566, y: 494, w: 36, h: 47 };
 const KICK_FOOT = "562,566 604,566 601,658 568,658";
 const HH_FOOT = "218,570 255,570 278,652 240,660";
 const KIT_IMG = "/images/drum/kit.jpg";
+/** Hi-hat: nền không có lá trên (hh-base.png, lá dưới còn nguyên) và lá trên tách riêng (hh-top.png) để khép / mở. */
+const HH_BOX = { x: 122, y: 258, w: 194, h: 100 };
 
 const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showNames, onHit }, ref) {
   const pads = useRef(new Map<DrumKey, SVGGElement>());
@@ -60,12 +75,21 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
   const beater = useRef<SVGGElement>(null);
   const kickFoot = useRef<SVGGElement>(null);
   const hhFoot = useRef<SVGGElement>(null);
+  const hhTop = useRef<SVGGElement>(null);
   const hhUp = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Hi-hat đóng: dậm pedal xuống và giữ; hi-hat mở thì nhả pedal. Lâu không đánh hi-hat thì tự nhả. */
+  /**
+   * Hi-hat đóng: dậm pedal xuống và giữ, lá trên khép sát lá dưới. Hi-hat mở: nhả pedal, lá trên nâng lên tách ra.
+   * Lâu không đánh hi-hat thì tự nhả về thế nghỉ (hai lá hơi hở như ảnh gốc).
+   */
   const hhPedal = (down: boolean) => {
-    hhFoot.current?.classList.toggle("down", down);
+    const set = (d: boolean, o: boolean) => {
+      hhFoot.current?.classList.toggle("down", d);
+      hhTop.current?.classList.toggle("closed", d);
+      hhTop.current?.classList.toggle("open", o);
+    };
+    set(down, !down);
     if (hhUp.current) clearTimeout(hhUp.current);
-    if (down) hhUp.current = setTimeout(() => hhFoot.current?.classList.remove("down"), 1600);
+    hhUp.current = setTimeout(() => set(false, false), 1600);
   };
 
   const strike = (p: Pad, strong: boolean) => {
@@ -160,10 +184,15 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
         <mask id="dk-edge" maskContentUnits="userSpaceOnUse">
           <rect x="0" y="0" width="1149" height="750" fill="url(#dk-fade)" />
         </mask>
+        {c.ops.length > 0 && (
+          <filter id={`dk-col-${c.key}`} colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
+            {c.ops.map((op, i) => <ColorStep key={i} op={op} />)}
+          </filter>
+        )}
       </defs>
       <image href={KIT_IMG} x="0" y="0" width="1149" height="750" mask="url(#dk-edge)" />
-      {c.filter && (
-        <image href="/images/drum/kit-shell.png" x={SHELL_BOX.x} y={SHELL_BOX.y} width={SHELL_BOX.w} height={SHELL_BOX.h} style={{ filter: c.filter }} pointerEvents="none" />
+      {c.ops.length > 0 && (
+        <image key={c.key} href="/images/drum/kit-shell.png" x={SHELL_BOX.x} y={SHELL_BOX.y} width={SHELL_BOX.w} height={SHELL_BOX.h} filter={`url(#dk-col-${c.key})`} pointerEvents="none" />
       )}
 
       {/* Quả đập trống bass: nền mặt trống không có quả đập, quả đập (cắt từ ảnh) đè lên đúng chỗ cũ. */}
@@ -182,6 +211,11 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
           <image href={KIT_IMG} x="0" y="0" width="1149" height="750" mask="url(#dk-edge)" />
           <polygon points={HH_FOOT} fill="url(#dk-press)" className="dk-shade" />
         </g>
+      </g>
+      {/* Hai lá hi-hat: lá trên trượt xuống khép (đóng) hoặc nâng lên (mở). */}
+      <image href="/images/drum/hh-base.png" x={HH_BOX.x} y={HH_BOX.y} width={HH_BOX.w} height={HH_BOX.h} pointerEvents="none" />
+      <g ref={hhTop} className="dk-hhtop" pointerEvents="none">
+        <image href="/images/drum/hh-top.png" x={HH_BOX.x} y={HH_BOX.y} width={HH_BOX.w} height={HH_BOX.h} />
       </g>
 
       {PADS.map((p) => (

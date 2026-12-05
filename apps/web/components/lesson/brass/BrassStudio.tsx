@@ -863,10 +863,11 @@ export default function BrassStudio({ config, lessonTempo, stage = "none", stage
         <span className="dr-feedback">{feedback}</span>
       </div>
       {ready && <div className="dr-score"><TimelineView source={source} pxPerSecond={140} calm={calm} onSeek={(t) => void onSeek(t)} kind="staff"
+        playing={playing} onPlay={() => void togglePlay()} onRestart={() => void restart()}
         extra={selected >= 0 && parts.filter((p) => p.visible).length > 1 ? (
           <button type="button" className={`tl-full${showAll ? " on" : ""}`} aria-pressed={showAll} onClick={() => setShowAll((v) => !v)} title="Xem cả tổng phổ trong khi học bè này">🎼 Tổng phổ</button>
         ) : null} /></div>}
-      {ready && info && (
+      {ready && info && selected >= 0 && !showAll && (
         <details className="br-intro">
           <summary>Cách thổi {info.profile.name}</summary>
           <p>{info.profile.intro}</p>

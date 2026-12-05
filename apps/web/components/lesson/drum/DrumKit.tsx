@@ -5,6 +5,7 @@
  * Phần cha gọi flash(tiếng) để mặt trống sáng và tay gõ, setNext(tiếng) để gợi ý tiếng sắp phải đánh.
  */
 import { forwardRef, useImperativeHandle, useRef } from "react";
+import Hands, { type HandsHandle } from "./Hands";
 import { DRUM_KEYS, DRUM_LABELS, PAD_OF, type DrumKey } from "@hocnhac/music-engine";
 
 export type KitColor = "red" | "blue" | "purple" | "pink" | "clear";
@@ -42,43 +43,15 @@ const PADS: Pad[] = [
 const PAD_BY = new Map(PADS.map((p) => [p.k, p]));
 const padFor = (k: DrumKey): Pad | undefined => PAD_BY.get(k) ?? PAD_BY.get(PAD_OF[k]);
 
-/** Tay ở tư thế nghỉ: đầu dùi đặt trên snare (trái) và tom sàn (phải). */
-const STICK = 250;
-const REST = [{ x: 410, y: 330 }, { x: 770, y: 330 }];
 const SHELL_BOX = { x: 294, y: 256, w: 698, h: 348 };
-
-/** Đặt tay sao cho đầu dùi chạm điểm (tx, ty); dùi nghiêng theo vị trí ngang. */
-function pose(hand: 0 | 1, tx: number, ty: number) {
-  const lean = Math.max(-38, Math.min(38, (tx - (hand ? 700 : 450)) / 9 + (hand ? 10 : -10)));
-  const r = (lean * Math.PI) / 180;
-  const hx = tx - Math.sin(r) * STICK, hy = ty + Math.cos(r) * STICK;
-  return `translate(${hx.toFixed(1)}px, ${hy.toFixed(1)}px) rotate(${lean.toFixed(1)}deg)`;
-}
 
 const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showNames, onHit }, ref) {
   const pads = useRef(new Map<DrumKey, SVGGElement>());
   const nextEls = useRef(new Map<DrumKey, SVGEllipseElement>());
-  const hands = useRef<(SVGGElement | null)[]>([null, null]);
-  const lastHit = useRef([0, 0]);
-  const hover = useRef<(Pad | null)[]>([null, null]);
+  const hands = useRef<HandsHandle>(null);
 
-  const restOf = (h: 0 | 1) => {
-    const p = hover.current[h];
-    return p ? pose(h, p.x, p.y - 70) : pose(h, REST[h].x, REST[h].y);
-  };
   const strike = (p: Pad, strong: boolean) => {
-    if (p.k === "kick") return;
-    const now = performance.now();
-    let h: 0 | 1 = p.x < 590 ? 0 : 1;
-    if (now - lastHit.current[h] < 70 && now - lastHit.current[h ? 0 : 1] >= 70) h = h ? 0 : 1;
-    lastHit.current[h] = now;
-    const el = hands.current[h];
-    if (!el || typeof el.animate !== "function") return;
-    const lift = strong ? 90 : 55;
-    el.animate(
-      [{ transform: pose(h, p.x, p.y - lift) }, { transform: pose(h, p.x, p.y), offset: 0.28 }, { transform: pose(h, p.x, p.y - lift * 0.7), offset: 0.6 }, { transform: restOf(h) }],
-      { duration: 360, easing: "ease-out" },
-    );
+    if (p.k !== "kick") hands.current?.strike(p.x, p.y, strong);
   };
 
   useImperativeHandle(ref, () => ({
@@ -102,11 +75,7 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
       const list = PADS.filter((p) => want.has(p.k) && p.k !== "kick");
       const left = list.filter((p) => p.x < 590).sort((a, b) => a.x - b.x)[0] ?? null;
       const right = list.filter((p) => p.x >= 590).sort((a, b) => b.x - a.x)[0] ?? null;
-      hover.current = [left, right];
-      for (const h of [0, 1] as const) {
-        const el = hands.current[h];
-        if (el && performance.now() - lastHit.current[h] > 360) el.style.transform = restOf(h);
-      }
+      hands.current?.hover(left, right);
     },
   }));
 
@@ -136,22 +105,6 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
           <stop offset=".6" stopColor="rgba(255,205,90,.55)" />
           <stop offset="1" stopColor="rgba(255,190,60,0)" />
         </radialGradient>
-        <linearGradient id="dk-wood" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#8a5a2b" />
-          <stop offset=".35" stopColor="#f0cf98" />
-          <stop offset=".6" stopColor="#d7a565" />
-          <stop offset="1" stopColor="#7b4d22" />
-        </linearGradient>
-        <radialGradient id="dk-glove" cx="35%" cy="25%" r="85%">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset=".55" stopColor="#eef1f5" />
-          <stop offset="1" stopColor="#aab3c0" />
-        </radialGradient>
-        <linearGradient id="dk-sleeve" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#0b1220" />
-          <stop offset=".45" stopColor="#25324a" />
-          <stop offset="1" stopColor="#070c16" />
-        </linearGradient>
         <radialGradient id="dk-fade" cx="50%" cy="50%" r="72%">
           <stop offset=".78" stopColor="#fff" />
           <stop offset="1" stopColor="#000" />
@@ -189,29 +142,7 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
         </g>
       ))}
 
-      {/* Đôi tay đeo găng cầm dùi */}
-      {([0, 1] as const).map((h) => (
-        <g key={h} className="dk-hand" ref={(el) => { hands.current[h] = el; }} style={{ transform: pose(h, REST[h].x, REST[h].y) }} pointerEvents="none" aria-hidden>
-          {/* Dùi: gỗ, thon dần, đầu tròn */}
-          <path d={`M-6 18 L-2.4 ${-STICK + 12} Q0 ${-STICK + 6} 2.4 ${-STICK + 12} L6 18 Z`} fill="url(#dk-wood)" stroke="#5a3a17" strokeWidth={1} />
-          <ellipse cx="0" cy={-STICK + 6} rx="4.6" ry="6.5" fill="#f3dcb2" stroke="#7b4d22" strokeWidth={1} />
-          <path d={`M-1.2 0 L-0.6 ${-STICK + 20}`} stroke="rgba(255,255,255,.55)" strokeWidth={1.4} />
-          {/* Găng tay trắng nắm dùi, nhìn từ sau lưng người chơi: mu bàn tay, khớp ngón, ngón cái ôm dùi, cổ tay áo */}
-          <g transform={`${h ? "scale(-1.3 1.3)" : "scale(1.3)"}`}>
-            <path d="M-26 34 Q-30 52 -24 70 L26 70 Q32 52 26 30 Z" fill="url(#dk-sleeve)" />
-            <path d="M-26 46 Q0 54 27 44" fill="none" stroke="#2f7cf6" strokeWidth={3.2} />
-            <path d="M-27 52 Q0 60 28 50" fill="none" stroke="#9cc7ff" strokeWidth={1.1} opacity={0.8} />
-            <path d="M-25 30 Q0 40 26 28 L27 38 Q0 50 -26 40 Z" fill="url(#dk-glove)" stroke="#9aa4b2" strokeWidth={0.9} />
-            <path d="M-24 28 Q-34 8 -26 -10 Q-18 -24 -2 -24 Q16 -25 26 -14 Q34 -2 30 14 Q27 28 12 32 Q-8 36 -24 28 Z" fill="url(#dk-glove)" stroke="#97a1af" strokeWidth={1} />
-            <path d="M-20 -14 Q-15 -21 -9 -16 M-8 -18 Q-2 -25 4 -19 M5 -18 Q11 -24 16 -17 M17 -14 Q22 -19 26 -11" fill="none" stroke="#a9b2bf" strokeWidth={1.3} strokeLinecap="round" />
-            <path d="M-17 -6 Q-6 -2 6 -6 Q16 -9 24 -4" fill="none" stroke="#c4cbd5" strokeWidth={1} />
-            <path d="M-24 -6 Q-36 -14 -30 -26 Q-24 -36 -10 -32 Q-4 -30 -4 -24 Q-6 -16 -16 -12" fill="url(#dk-glove)" stroke="#97a1af" strokeWidth={1} />
-            <path d="M-26 -24 Q-22 -31 -13 -30" fill="none" stroke="#ffffff" strokeWidth={1.6} strokeLinecap="round" opacity={0.9} />
-            <ellipse cx="-6" cy="2" rx="13" ry="9" fill="rgba(255,255,255,.75)" />
-            <path d="M14 6 Q22 12 22 22" fill="none" stroke="#b6bfca" strokeWidth={1.1} />
-          </g>
-        </g>
-      ))}
+      <Hands ref={hands} />
     </svg>
   );
 });

@@ -60,6 +60,7 @@ export const BRASS_PROFILES: Record<string, BrassProfile> = {
   trumpet_bb: { id: "trumpet_bb", name: "Trumpet B♭ · 3 van", kind: "valves", basis: "written", map: TRUMPET, intro: "Trumpet B♭ dùng ba van. Van 1 hạ một cung, van 2 hạ nửa cung, van 3 hạ một cung rưỡi. Số 0 là không nhấn van. Giữ luồng hơi đều; luyện chậm từng câu trước khi tăng tempo." },
   trombone: { id: "trombone", name: "Trombone tenor B♭ · cần kéo", kind: "slide", basis: "sounding", map: TROMBONE, intro: "Trombone tenor có bảy vị trí cần kéo cơ bản. Vị trí 1 thu gần, vị trí 7 kéo xa nhất; khoảng cách giữa các vị trí không hoàn toàn bằng nhau. Giữ khẩu hình và luồng hơi ổn định khi chuyển vị trí, dùng tai điều chỉnh âm chuẩn." },
   helicon_bb: { id: "helicon_bb", name: "Helicon B♭ · 3 van", kind: "tall", basis: "sounding", map: LOW_BRASS, intro: "Helicon có thân ống cuộn để mang quanh vai, loa hướng ra ngoài. Bảng mặc định dành cho Helicon B♭ ba van." },
+  sousaphone_bb: { id: "sousaphone_bb", name: "Sousaphone B♭ · 3 van", kind: "tall", basis: "sounding", map: LOW_BRASS, intro: "Sousaphone là tuba diễu hành: thân ống cuộn quanh người, loa lớn hướng ra trước. Thế bấm giống Tuba B♭ ba van. Đứng thẳng, giữ hơi đều khi vừa đi vừa thổi." },
   tuba_bb: { id: "tuba_bb", name: "Tuba B♭ · 3 van", kind: "tall", basis: "sounding", map: LOW_BRASS, intro: "Tuba B♭ đảm nhiệm bè trầm. Hít sâu, thả lỏng vai, giữ hơi đều và không ép môi. Kèn C, E♭, F hoặc hệ bốn van cần bảng riêng." },
   baritone_bc: { id: "baritone_bc", name: "Baritone/Euphonium B♭ · khóa Fa", kind: "tall", basis: "sounding", map: Object.fromEntries(Object.entries(LOW_BRASS).map(([m, v]) => [+m + 12, v])), intro: "Baritone/Euphonium là kèn đồng âm trung trầm. Bản khóa Fa thường ghi âm thực. Giữ cổ họng thoáng và chuyển van dứt khoát, tránh siết môi." },
   baritone_tc: { id: "baritone_tc", name: "Baritone/Euphonium B♭ · khóa Sol", kind: "tall", basis: "written", map: Object.fromEntries(Object.entries(TRUMPET).filter(([m]) => +m <= 84)), intro: "Bè Baritone/Euphonium B♭ khóa Sol dùng nốt viết: cùng thế bấm với Trumpet nhưng âm thực trầm hơn." },
@@ -77,6 +78,7 @@ export function guessProfile(part: Part, preset: BrassPreset): string {
   if (/sax/.test(n)) return /barit/.test(n) ? "baritone_sax" : /alto/.test(n) ? "alto_sax" : "custom";
   if (/bariton|euphon/.test(n)) return tr <= -12 ? "baritone_tc" : "baritone_bc";
   if (/trombon/.test(n)) return "trombone";
+  if (/sousa|xu ?da|xuda/.test(n)) return "sousaphone_bb";
   if (/helic|helik/.test(n)) return "helicon_bb";
   if (/tuba|bass/.test(n) && preset !== "percussion") return "tuba_bb";
   if (preset === "trumpet") return "trumpet_bb";

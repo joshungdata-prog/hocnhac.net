@@ -581,7 +581,7 @@ export default function BandStudio(p: BandProps) {
   };
   const minNo = numOf(1), maxNo = numOf(S.measures.length);
   const setSection = (i: number, patch: Partial<Section>) => set({ sections: st.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
-  const fileState = (k: "beat" | "vocal") => (k === "beat" ? p.beatUrl : p.vocalUrl) ? (files.current[k].buf ? "✓ đã tải" : "có") : "không";
+  const fileState = (k: "beat" | "vocal") => (k === "beat" ? p.beatUrl : p.vocalUrl) ? (files.current[k].buf ? "✓ đã tải" : files.current[k].err ? `chưa mở được (${files.current[k].err})` : "có") : "không";
   const visibleTabs = TABS.filter(([k]) => k !== "align" || p.staff);
 
   return (
@@ -590,8 +590,8 @@ export default function BandStudio(p: BandProps) {
       <div className="bd-chips">
         <span className={`bd-chip${S.blank ? " warn" : ""}`}>{S.blank ? "Chưa có MusicXML" : `MusicXML · ${S.measures.length} ô · ${S.beats}/${S.beatType} · Tông ${keyName}`}</span>
         <span className={`bd-chip${S.hasChords ? "" : " off"}`}>{S.hasChords ? "Có hợp âm trong bản nhạc" : "Chưa có hợp âm → dùng vòng hợp âm"}</span>
-        <span className={`bd-chip${p.beatUrl ? "" : " off"}`}>Beat {fileState("beat")}</span>
-        <span className={`bd-chip${p.vocalUrl ? "" : " off"}`}>Vocal {fileState("vocal")}</span>
+        <span className={`bd-chip${p.beatUrl ? (files.current.beat.err ? " warn" : "") : " off"}`}>Beat {fileState("beat")}</span>
+        <span className={`bd-chip${p.vocalUrl ? (files.current.vocal.err ? " warn" : "") : " off"}`}>Vocal {fileState("vocal")}</span>
         {tempoOff && <span className="bd-chip warn">Tempo khác file ({fBpm}): beat/vocal tạm tắt</span>}
       </div>
 

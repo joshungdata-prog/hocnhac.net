@@ -142,7 +142,7 @@ describe("cấu hình bè Học kèn trong trang soạn bài", () => {
     const e = cleanBrassEdit({ intro: "x".repeat(3000), parts: { P1: { visible: true, preset: "kazoo", instrument: "tuba_bb", fingering_basis: "sideways", fingerings: { "60": "0", "300": "1", abc: "2", "62": "" } }, "bad id!": { visible: true } } });
     expect(e.intro.length).toBe(2000);
     expect(Object.keys(e.parts)).toEqual(["P1"]);
-    expect(e.parts.P1).toEqual({ visible: true, preset: "", instrument: "tuba_bb", fingering_basis: "", fingering_note: "", fingerings: { "60": "0" }, alto_octave: false });
+    expect(e.parts.P1).toEqual({ visible: true, preset: "", instrument: "tuba_bb", fingering_basis: "", fingering_note: "", fingerings: { "60": "0" }, alto_octave: false, players: 0 });
   });
   it("ghi vào cấu hình module, giữ file và trường cũ", () => {
     const mods = setBrassEdit(old, cleanBrassEdit({ intro: "Chào", parts: { P1: { visible: false, preset: "", instrument: "baritone_tc", fingerings: { "72": "13" } } } }));
@@ -153,6 +153,14 @@ describe("cấu hình bè Học kèn trong trang soạn bài", () => {
     expect(c.parts.P1).toEqual({ image: "uploads/a/tpt.png", visible: false, instrument: "baritone_tc", fingerings: { "72": "13" } });
     expect(c.parts.P9).toEqual({ visible: false });
     expect(brassEditOf(mods).parts.P1.instrument).toBe("baritone_tc");
+  });
+  it("số người thổi: chỉ nhận 2–12, lưu khi khác mặc định", () => {
+    expect(cleanBrassEdit({ parts: { P1: { players: 99 } } }).parts.P1.players).toBe(0);
+    expect(cleanBrassEdit({ parts: { P1: { players: "4" } } }).parts.P1.players).toBe(4);
+    const on = setBrassEdit(old, cleanBrassEdit({ parts: { P1: { visible: true, players: 6 } } }));
+    expect(JSON.parse((on[0] as { content?: string }).content as string).parts.P1.players).toBe(6);
+    const off = setBrassEdit(on, cleanBrassEdit({ parts: { P1: { visible: true, players: 1 } } }));
+    expect(JSON.parse((off[0] as { content?: string }).content as string).parts.P1.players).toBeUndefined();
   });
   it("Alto đọc bè Trumpet: chỉ lưu alto_octave khi bật", () => {
     expect(cleanBrassEdit({ parts: { P1: { alto_octave: "yes" } } }).parts.P1.alto_octave).toBe(false);

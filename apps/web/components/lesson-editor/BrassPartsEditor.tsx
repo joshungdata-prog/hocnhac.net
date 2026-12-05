@@ -7,7 +7,8 @@ import { useState } from "react";
 import { BRASS_PRESETS, BRASS_PROFILES, brassParts, extractMxl, isZip, parseMusicXml, type BrassPartInfo } from "@hocnhac/music-engine";
 import type { BrassEdit, BrassPartEdit } from "@/lib/lesson-modules";
 
-const EMPTY: BrassPartEdit = { visible: true, preset: "", instrument: "", fingering_basis: "", fingering_note: "", fingerings: {}, alto_octave: false };
+const ENSEMBLE = [1, 2, 3, 4, 6, 8, 12];
+const EMPTY: BrassPartEdit = { visible: true, preset: "", instrument: "", fingering_basis: "", fingering_note: "", fingerings: {}, alto_octave: false, players: 0 };
 const NOTE = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const midiName = (m: number) => `${NOTE[m % 12]}${Math.floor(m / 12) - 1}`;
 
@@ -86,6 +87,12 @@ export default function BrassPartsEditor({ value, onChange, xmlUrl, disabled }: 
                   <option value="">Tự động theo loại kèn</option>
                   <option value="written">Nốt viết</option>
                   <option value="sounding">Âm thực</option>
+                </select>
+              </div>
+              <div className="ed-field">
+                <label>Số người thổi (độ dày tiếng)</label>
+                <select value={p.players || 1} disabled={disabled} onChange={(e) => setPart(id, { players: Number(e.target.value) > 1 ? Number(e.target.value) : 0 })}>
+                  {ENSEMBLE.map((n) => <option key={n} value={n}>{n === 1 ? "1 người (tiếng solo)" : `${n} người (cả tốp)`}</option>)}
                 </select>
               </div>
               <div className="ed-field">

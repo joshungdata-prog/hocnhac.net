@@ -49,6 +49,52 @@ const Hands = forwardRef<HandsHandle, object>(function Hands(_, ref) {
   const rest = useRef<St[]>(REST.map((r) => ({ ...r })));
   const last = useRef([0, 0]);
   const raf = useRef(0);
+  const pending = useRef<{ x: number; y: number; strong: boolean }[]>([]);
+
+  /** Một tay gõ vào (x, y). */
+  const hit = (h: number, x: number, y: number, strong: boolean, now: number) => {
+    const gap = now - last.current[h];
+    last.current[h] = now;
+    const r = rest.current[h];
+    const lift = strong ? 0.62 : 0.74;
+    // Gõ dồn (khoảng cách ngắn) thì nhịp tay ngắn lại, nảy thấp hơn.
+    const q = Math.max(0.55, Math.min(1, gap / 320));
+    go(h, [
+      { tx: x, ty: y, len: 1, dt: 42, ez: "in" },
+      { tx: x, ty: y - (strong ? 40 : 26) * q, len: lerp(1, lift, q), dt: 110 * q },
+      { ...r, dt: 210 * q },
+    ]);
+  };
+
+  /**
+   * Chia tay như người chơi ngồi giữa:
+   * - hai tiếng cùng lúc: tiếng bên trái cho tay trái, tiếng bên phải cho tay phải (không bắt chéo);
+   * - một tiếng: tay cùng phía; nếu tay đó vừa gõ mà tay kia rảnh và tiếng ở gần giữa thì tay kia đỡ,
+   *   còn tiếng ở xa phía bên kia thì vẫn tay cùng phía gõ dồn (không với chéo qua người).
+   */
+  const flush = () => {
+    const list = pending.current.splice(0).sort((a, b) => a.x - b.x);
+    if (!list.length) return;
+    const now = performance.now();
+    if (list.length >= 2) {
+      hit(0, list[0].x, list[0].y, list[0].strong, now);
+      const r = list[list.length - 1];
+      hit(1, r.x, r.y, r.strong, now);
+      return;
+    }
+    const { x, y, strong } = list[0];
+    let h = x < SPLIT ? 0 : 1;
+    const busy = now - last.current[h] < 110, otherFree = now - last.current[1 - h] >= 110;
+    if (busy && otherFree && Math.abs(x - SPLIT) < 190) h = 1 - h;
+    // Giữ thăng bằng: tay này với xa sang một bên thì tay kia (đang rảnh) hơi dịch ngược lại rồi về chỗ.
+    const o = 1 - h, ro = rest.current[o];
+    const reach = x - REST[h].tx;
+    if (now - last.current[o] > 260 && Math.abs(reach) > 60) {
+      const dx = Math.max(-34, Math.min(34, -reach * 0.14));
+      go(o, [{ ...ro, tx: ro.tx + dx, ty: ro.ty + 6, dt: 170 }, { ...ro, dt: 320 }]);
+    }
+    hit(h, x, y, strong, now);
+  };
 
   const draw = (h: number) => {
     const s = st.current[h];
@@ -106,28 +152,9 @@ const Hands = forwardRef<HandsHandle, object>(function Hands(_, ref) {
 
   useImperativeHandle(ref, () => ({
     strike(x, y, strong) {
-      const now = performance.now();
-      let h = x < SPLIT ? 0 : 1;
-      // Hai tiếng cùng lúc cùng một bên: tay kia đỡ.
-      if (now - last.current[h] < 70 && now - last.current[1 - h] >= 70) h = 1 - h;
-      const gap = now - last.current[h];
-      last.current[h] = now;
-      const r = rest.current[h];
-      const lift = strong ? 0.62 : 0.74;
-      // Giữ thăng bằng: tay này với xa sang một bên thì tay kia (đang rảnh) hơi dịch ngược lại rồi về chỗ.
-      const o = 1 - h, ro = rest.current[o];
-      const reach = x - REST[h].tx;
-      if (now - last.current[o] > 260 && Math.abs(reach) > 60) {
-        const dx = Math.max(-34, Math.min(34, -reach * 0.14));
-        go(o, [{ ...ro, tx: ro.tx + dx, ty: ro.ty + 6, dt: 170 }, { ...ro, dt: 320 }]);
-      }
-      // Gõ dồn (khoảng cách ngắn) thì nhịp tay ngắn lại, nảy thấp hơn.
-      const q = Math.max(0.55, Math.min(1, gap / 320));
-      go(h, [
-        { tx: x, ty: y, len: 1, dt: 42, ez: "in" },
-        { tx: x, ty: y - (strong ? 40 : 26) * q, len: lerp(1, lift, q), dt: 110 * q },
-        { ...r, dt: 210 * q },
-      ]);
+      // Gom các tiếng cùng lúc (cùng một nhịp gọi) rồi chia tay một lượt, để hai tay không bắt chéo vô lý.
+      pending.current.push({ x, y, strong });
+      if (pending.current.length === 1) queueMicrotask(flush);
     },
     hover(left, right) {
       const pts = [left, right];

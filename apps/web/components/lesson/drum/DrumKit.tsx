@@ -44,12 +44,29 @@ const PAD_BY = new Map(PADS.map((p) => [p.k, p]));
 const padFor = (k: DrumKey): Pad | undefined => PAD_BY.get(k) ?? PAD_BY.get(PAD_OF[k]);
 
 const SHELL_BOX = { x: 294, y: 256, w: 698, h: 348 };
+/** Quả đập trống bass (dùi nỉ + cán) trong ảnh, trục quay ở thanh ngang dưới; nền mặt trống đã xoá quả đập (kick-head.png). */
+const BEATER = { x: 571, y: 499, w: 25, h: 40, ox: 583, oy: 539, hx: 583, hy: 503 };
+const KICK_HEAD = { x: 566, y: 494, w: 36, h: 47 };
+/** Bàn đạp trống bass và bàn đạp hi-hat (đa giác theo ảnh). */
+const KICK_FOOT = "562,566 604,566 601,658 568,658";
+const HH_FOOT = "218,570 255,570 278,652 240,660";
+const KIT_IMG = "/images/drum/kit.jpg";
 
 const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showNames, onHit }, ref) {
   const pads = useRef(new Map<DrumKey, SVGGElement>());
   const sparks = useRef(new Map<DrumKey, SVGGElement>());
   const nextEls = useRef(new Map<DrumKey, SVGEllipseElement>());
   const hands = useRef<HandsHandle>(null);
+  const beater = useRef<SVGGElement>(null);
+  const kickFoot = useRef<SVGGElement>(null);
+  const hhFoot = useRef<SVGGElement>(null);
+  const hhUp = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Hi-hat đóng: dậm pedal xuống và giữ; hi-hat mở thì nhả pedal. Lâu không đánh hi-hat thì tự nhả. */
+  const hhPedal = (down: boolean) => {
+    hhFoot.current?.classList.toggle("down", down);
+    if (hhUp.current) clearTimeout(hhUp.current);
+    if (down) hhUp.current = setTimeout(() => hhFoot.current?.classList.remove("down"), 1600);
+  };
 
   const strike = (p: Pad, strong: boolean) => {
     if (p.k !== "kick") hands.current?.strike(p.x, p.y, strong);
@@ -59,6 +76,14 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
     flash(k, strong = true) {
       const p = padFor(k);
       if (!p) return;
+      if (k === "hh" || k === "hhpedal") hhPedal(true);
+      else if (k === "hhopen") hhPedal(false);
+      if (p.k === "kick") {
+        // Bàn đạp nhấn xuống, quả đập vung về phía mặt trống (lên trên và nhỏ lại vì đi xa người xem) rồi bật về.
+        const opt = { duration: 260, easing: "cubic-bezier(.3,.7,.4,1)" };
+        beater.current?.animate?.([{ transform: "none" }, { transform: `translateY(${strong ? -15 : -11}px) scale(.8, .7)`, offset: 0.28 }, { transform: "none" }], opt);
+        kickFoot.current?.animate?.([{ transform: "none" }, { transform: "translateY(4px) scale(1, .95)", offset: 0.25 }, { transform: "none" }], opt);
+      }
       strike(p, strong);
       // Điểm chạm: chớp sáng nhỏ ngay chỗ đầu dùi chạm mặt trống / cymbal (chờ dùi xuống tới nơi).
       const sp = sparks.current.get(p.k);
@@ -124,14 +149,40 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
           <stop offset=".55" stopColor="rgba(255,160,40,.55)" />
           <stop offset="1" stopColor="rgba(255,130,20,0)" />
         </radialGradient>
+        <clipPath id="dk-beater"><rect x={BEATER.x} y={BEATER.y} width={BEATER.w} height={BEATER.h} /></clipPath>
+        <clipPath id="dk-kfoot"><polygon points={KICK_FOOT} /></clipPath>
+        <clipPath id="dk-hfoot"><polygon points={HH_FOOT} /></clipPath>
+        <linearGradient id="dk-press" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="rgba(0,0,0,.55)" />
+          <stop offset=".6" stopColor="rgba(0,0,0,.15)" />
+          <stop offset="1" stopColor="rgba(0,0,0,0)" />
+        </linearGradient>
         <mask id="dk-edge" maskContentUnits="userSpaceOnUse">
           <rect x="0" y="0" width="1149" height="750" fill="url(#dk-fade)" />
         </mask>
       </defs>
-      <image href="/images/drum/kit.jpg" x="0" y="0" width="1149" height="750" mask="url(#dk-edge)" />
+      <image href={KIT_IMG} x="0" y="0" width="1149" height="750" mask="url(#dk-edge)" />
       {c.filter && (
         <image href="/images/drum/kit-shell.png" x={SHELL_BOX.x} y={SHELL_BOX.y} width={SHELL_BOX.w} height={SHELL_BOX.h} style={{ filter: c.filter }} pointerEvents="none" />
       )}
+
+      {/* Quả đập trống bass: nền mặt trống không có quả đập, quả đập (cắt từ ảnh) đè lên đúng chỗ cũ. */}
+      <image href="/images/drum/kick-head.png" x={KICK_HEAD.x} y={KICK_HEAD.y} width={KICK_HEAD.w} height={KICK_HEAD.h} pointerEvents="none" />
+      <g ref={beater} className="dk-beater" style={{ transformOrigin: `${BEATER.ox}px ${BEATER.oy}px` }} pointerEvents="none">
+        <image href={KIT_IMG} x="0" y="0" width="1149" height="750" clipPath="url(#dk-beater)" />
+      </g>
+      {/* Bàn đạp: phần ảnh trong khung bàn đạp trượt xuống, mũi bàn đạp tối lại như bị nhấn. */}
+      <g clipPath="url(#dk-kfoot)" pointerEvents="none">
+        <g ref={kickFoot} className="dk-foot" style={{ transformOrigin: "585px 658px" }}>
+          <image href={KIT_IMG} x="0" y="0" width="1149" height="750" mask="url(#dk-edge)" />
+        </g>
+      </g>
+      <g clipPath="url(#dk-hfoot)" pointerEvents="none">
+        <g ref={hhFoot} className="dk-foot dk-hhfoot" style={{ transformOrigin: "259px 656px" }}>
+          <image href={KIT_IMG} x="0" y="0" width="1149" height="750" mask="url(#dk-edge)" />
+          <polygon points={HH_FOOT} fill="url(#dk-press)" className="dk-shade" />
+        </g>
+      </g>
 
       {PADS.map((p) => (
         <g key={p.k}>
@@ -147,8 +198,10 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
           >
             <ellipse cx={p.x} cy={p.y} rx={p.rx} ry={p.ry} fill="url(#dk-glow)" />
           </g>
-          <g ref={(el) => { if (el) sparks.current.set(p.k, el); else sparks.current.delete(p.k); }} className="dk-spark" style={{ transformOrigin: `${p.x}px ${p.y}px` }} pointerEvents="none">
-            <ellipse cx={p.x} cy={p.y} rx={p.k === "kick" ? 52 : 42} ry={p.k === "kick" ? 52 : p.cym ? 17 : 21} fill="url(#dk-spark)" />
+          <g ref={(el) => { if (el) sparks.current.set(p.k, el); else sparks.current.delete(p.k); }} className="dk-spark" style={{ transformOrigin: p.k === "kick" ? `${BEATER.hx}px ${BEATER.hy}px` : `${p.x}px ${p.y}px` }} pointerEvents="none">
+            {p.k === "kick"
+              ? <ellipse cx={BEATER.hx} cy={BEATER.hy} rx={30} ry={30} fill="url(#dk-spark)" />
+              : <ellipse cx={p.x} cy={p.y} rx={42} ry={p.cym ? 17 : 21} fill="url(#dk-spark)" />}
             {p.k !== "kick" && [0, 40, 80, 100, 140, 180].map((d) => {
               const a = (d * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a) * (p.cym ? 0.4 : 0.5);
               return <line key={d} x1={p.x + c * 14} y1={p.y - sn * 14} x2={p.x + c * 44} y2={p.y - sn * 44} stroke="#ffb53d" strokeWidth={3} strokeLinecap="round" />;
@@ -157,8 +210,8 @@ const DrumKit = forwardRef<DrumKitHandle, Props>(function DrumKit({ color, showN
           <ellipse {...bind(p.k)} cx={p.x} cy={p.y} rx={p.rx} ry={p.ry} />
           {(showNames || KEY_OF[p.k]) && (
             <g className="dk-label" pointerEvents="none">
-              {showNames && <text x={p.x} y={p.y + (p.k === "kick" ? 92 : 5)} textAnchor="middle">{p.short}</text>}
-              {KEY_OF[p.k] && <text x={p.x} y={p.y + (p.k === "kick" ? 92 : 5) + (showNames ? 22 : 0)} textAnchor="middle" className="dk-key">{KEY_OF[p.k]}</text>}
+              {showNames && <text x={p.x} y={p.y + (p.k === "kick" ? 228 : 5)} textAnchor="middle">{p.short}</text>}
+              {KEY_OF[p.k] && <text x={p.x} y={p.y + (p.k === "kick" ? 228 : 5) + (showNames ? 22 : 0)} textAnchor="middle" className="dk-key">{KEY_OF[p.k]}</text>}
             </g>
           )}
         </g>

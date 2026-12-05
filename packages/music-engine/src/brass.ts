@@ -96,6 +96,8 @@ export interface BrassPartConfig {
   fingering_note?: string;
   /** Alto E♭ đọc bè này (Trumpet B♭): cho dời quãng tám khi nốt vượt tầm Alto. */
   alto_octave?: boolean;
+  /** Số người thổi cùng bè (1 = một người; 2–12 = cả tốp, tiếng dày và hoà hơn). */
+  players?: number;
 }
 
 export interface BrassPartInfo {

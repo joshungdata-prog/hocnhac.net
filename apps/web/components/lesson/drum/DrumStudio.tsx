@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   beatTicks, buildTimeline, CountVoice, demoDrumXml, drumHits, drumTimeline, DRUM_KEYS, extractMxl, GM_DRUM, isZip, judgeDrumHit,
-  PAD_OF, parseMusicXml, PPQ, tickToSeconds, Transport, type DrumHit, type DrumKey, type Score, type Timeline,
+  parseMusicXml, PPQ, tickToSeconds, Transport, type DrumHit, type DrumKey, type Score, type Timeline,
 } from "@hocnhac/music-engine";
 import TimelineView, { type TimelineSource } from "@/components/player/TimelineView";
 import StudioControls, { StudioButton, StudioCheck } from "@/components/lesson/StudioControls";
@@ -271,7 +271,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
     const e = await ensureAudio();
     if (!e?.sampler) return;
     e.sampler.play(inst, velocity);
-    kit.current?.flash(PAD_OF[inst], velocity > 84);
+    kit.current?.flash(inst, velocity > 84);
     const t = e.transport;
     if (opt.current.practice && t?.state === "playing") {
       const tick = t.currentTick();
@@ -339,7 +339,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
         const due = visual.current.filter((v) => v.when <= now);
         if (due.length) {
           visual.current = visual.current.filter((v) => v.when > now);
-          for (const v of due) if (now - v.when < 0.2) kit.current?.flash(PAD_OF[v.name], true);
+          for (const v of due) if (now - v.when < 0.2) kit.current?.flash(v.name, true);
         }
       }
       const tick = t?.currentTick() ?? 0;
@@ -356,7 +356,7 @@ export default function DrumStudio({ config, lessonTempo }: { config: DrumConfig
         for (let i = missPtr.current; i < e.hits.length; i++) {
           const dt = tickToSeconds(e.tl, e.hits[i].playTick, rateNow) - nowSec;
           if (dt > 0.35) break;
-          if (dt > -0.05 && !done.current.has(i)) next.add(PAD_OF[e.hits[i].inst]);
+          if (dt > -0.05 && !done.current.has(i)) next.add(e.hits[i].inst);
         }
         kit.current?.setNext([...next]);
         // Nốt đã qua quá 0,16 giây mà chưa đánh: bỏ lỡ.
